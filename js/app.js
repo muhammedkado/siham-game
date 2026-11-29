@@ -53,7 +53,32 @@
     cbs: {},
     banner(on) { if (ADS) try { NATIVE.setBanner(!!on); } catch (e) { /* ignore */ } },
     ready() { if (!ADS) return false; try { return !!NATIVE.rewardedReady(); } catch (e) { return false; } },
-    reward(tag, cb) { if (!ADS) return; Ads.cbs[tag] = cb; try { NATIVE.showRewarded(tag); } catch (e) { delete Ads.cbs[tag]; } },
+    reward(tag, cb) {
+      // إعلان واحد بوقت واحد: لمسة ثانية قبل ما يرد التطبيق كانت تضيّع مكافأة الأولى (الـ90 ثانية صمام أمان إذا ما وصل رد)
+      if (!ADS || Date.now() - (Ads.busy || 0) < 90000) return;
+      Ads.busy = Date.now(); Ads.cbs[tag] = cb;
+      try { NATIVE.showRewarded(tag); } catch (e) { delete Ads.cbs[tag]; Ads.busy = 0; }
+    },
+    /** اطلب من التطبيق تحميل إعلان بمكافأة من هلق إذا ما في واحد جاهز */
+    preload() { if (ADS) try { if (NATIVE.loadRewarded) NATIVE.loadRewarded(); } catch (e) { /* ignore */ } },
+    /** متل reward، بس إذا الإعلان لسا ما حمّل بننتظره (لحد 15 ثانية) بدل ما نخفي الخيار عن اللاعب.
+     *  btn = الزر يلي انكبس: بينكتب عليه «جارٍ التحميل»، وإذا تسكّرت النافذة أو تبدّلت بيتلغى الانتظار */
+    rewardWait(tag, cb, btn) {
+      if (!ADS || Ads.waiting) return;
+      if (Ads.ready()) { Ads.reward(tag, cb); return; }
+      const label = btn ? btn.innerHTML : '', t0 = Date.now();
+      const live = () => !btn || (btn.isConnected && !$('modal').classList.contains('hidden'));
+      if (btn) { btn.classList.add('busy'); btn.innerHTML = t('adLoading'); }
+      Ads.preload();
+      Ads.waiting = setInterval(() => {
+        const ok = Ads.ready(), gone = !live();
+        if (!ok && !gone && Date.now() - t0 < 15000) return;
+        clearInterval(Ads.waiting); Ads.waiting = null;
+        if (btn) { btn.classList.remove('busy'); btn.innerHTML = label; }
+        if (gone) return;
+        if (ok) Ads.reward(tag, cb); else toast(t('adFail'));
+      }, 400);
+    },
     /** يُستدعى عند مغادرة شاشة الفوز أو الخسارة (كل جولة تُحسب) */
     afterWin() {
       if (!ADS || G.mode === 'gift') return;
@@ -65,6 +90,7 @@
   window.__adEvent = function (type, tag) {
     const cb = Ads.cbs[tag];
     delete Ads.cbs[tag];
+    if (tag !== 'inter') Ads.busy = 0;
     if (type === 'reward') { S.ad.last = Date.now(); save(); if (cb) cb(); }
     else if (type === 'failed') toast(t('adFail'));
   };
@@ -949,13 +975,13 @@
     Sound.lose();
     const hp = ECON.heart * ((G.coinHearts || 0) + 1);
     const chance = !G.usedChance ? `<button class="btn heart" data-a="chance">${t('secondChance')}</button>`
-      : (Ads.ready() && (G.adHearts || 0) < 3 ? `<button class="btn heart" data-a="adheart">${t('adHeart')}</button>` : '')
+      : (ADS ? `<button class="btn heart" data-a="adheart">${t('adHeart')}</button>` : '')     // خيار الإعلان موجود دائماً: بلا حد، وحتى لو الإعلان لسا عم يحمّل
         + `<button class="btn heart ${S.coins < hp ? 'poor' : ''}" data-a="coinheart">${t('coinHeart').replace('{n}', `${icon('i-coin')} ${hp}`)}</button>`;
     const resume = () => { closeModal(); engine.addHearts(1); updateHud(false, true); updateBombChip(); setTimeout(runSave, 0); Music.start(G.style, G.seed); Music.setProgress(1 - engine.left / engine.total); idleArm(); };
     modal(`<h3>💔</h3><h3 style="font-size:22px">${t('loseTitle')}</h3><p>${t('loseSub')}</p><div class="m-actions">${chance}<button class="btn primary" data-a="retry">${t('tryAgain')}</button><button class="btn" data-a="home">${t('home')}</button></div>`,
       {
         chance: () => { G.usedChance = true; resume(); },
-        adheart: () => Ads.reward('heart', () => { G.adHearts = (G.adHearts || 0) + 1; resume(); }),
+        adheart: () => Ads.rewardWait('heart', () => { G.adHearts = (G.adHearts || 0) + 1; resume(); }, $('modal-card').querySelector('[data-a="adheart"]')),
         coinheart: () => {
           if (S.coins < hp) { Sound.bump(); toast(t('notEnough').replace('{n}', hp - S.coins)); return; }
           S.coins -= hp; G.coinHearts = (G.coinHearts || 0) + 1; save(); coinUI(); Sound.coin(1); resume();
@@ -963,6 +989,7 @@
         retry: () => { restart(); Ads.afterWin(); },
         home: () => { runClear(); closeModal(); show(exitTo()); Ads.afterWin(); },
       }, { locked: true });
+    Ads.preload();
   }
 
   // زر الرجوع في أندرويد: يعيد true إذا عالجه التطبيق

@@ -446,6 +446,7 @@ body[data-theme="dark"] .rk-row.top{background:linear-gradient(135deg,#3b2f12,#2
 .modal-card.busy{opacity:.7;pointer-events:none}
 .bottom-nav button{padding:5px 4px}
 .btn.poor{opacity:.55}
+.btn.busy{opacity:.7;pointer-events:none}
 
 /* ——— أزرار الرجوع والأيقونات: خلفية واضحة بكل الثيمات ——— */
 .icon-btn:not(.ghost){background:var(--glass);border:1.5px solid var(--glass-b);box-shadow:0 3px 10px rgba(0,0,0,.12);color:var(--ink)}
