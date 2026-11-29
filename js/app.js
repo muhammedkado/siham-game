@@ -204,7 +204,7 @@
     Ads.banner(id !== 'game');
     if (id === 'game') requestAnimationFrame(() => engine.resize());
     else { Music.stop(); idleStop(); }
-    if (id === 'home') setTimeout(() => { maybeLogin(); setTimeout(maybeMedals, 250); setTimeout(maybeAskAccount, 900); }, 350);
+    if (id === 'home') setTimeout(() => { maybeLogin(); setTimeout(maybeMedals, 250); setTimeout(maybeAskAccount, 900); setTimeout(maybeUpdate, 1500); }, 350);
   }
   document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { Sound.click(); show(b.dataset.go); }));
 
@@ -335,6 +335,7 @@
     try { priv = ADS && NATIVE.privacyRequired(); } catch (e) { /* ignore */ }
     $('set-privacy').classList.toggle('hidden', !priv);
     $('set-apk').classList.toggle('hidden', !!NATIVE || location.protocol === 'file:');
+    updUI();
     document.querySelectorAll('#set-theme button').forEach(b => b.classList.toggle('on', b.dataset.v === S.set.theme));
     document.querySelectorAll('#set-lang button').forEach(b => b.classList.toggle('on', b.dataset.v === S.set.lang));
     $('set-acc-sub').textContent = accLabel();
@@ -350,6 +351,8 @@
   });
   $('set-account').addEventListener('click', () => { Sound.click(); accountModal(); });
   $('set-privacy').addEventListener('click', () => { try { NATIVE.privacyOptions(); } catch (e) { /* ignore */ } });
+  $('set-update').addEventListener('click', () => { Sound.click(); if (Upd.st === 'none') updCheck(true); else updModal(); });
+  $('h-update').addEventListener('click', () => { Sound.click(); updModal(); });
   $('set-vibe').addEventListener('change', e => { S.set.vibe = e.target.checked; save(); vibrate(20); });
   $('set-safe').addEventListener('change', e => { S.set.safe = e.target.checked; save(); engine.safeTap = S.set.safe; });
   $('set-reset').addEventListener('click', () => {
@@ -369,7 +372,7 @@
     modalOpen = Object.assign({ actions }, opts || {});
     $('modal-card').querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { Sound.click(); actions[b.dataset.a](); }));
   }
-  function closeModal() { $('modal').classList.add('hidden'); modalOpen = null; if (current === 'home') setTimeout(maybeMedals, 450); }
+  function closeModal() { $('modal').classList.add('hidden'); modalOpen = null; if (current === 'home') { setTimeout(maybeMedals, 450); setTimeout(maybeUpdate, 1300); } }
 
   // ——— اللعب ———
   const G = { mode: 'journey', n: 1, level: null, usedChance: false, combo: 0, lastExit: 0, coachStep: 0, streak: 0, best: 0, miss: 0, nudge: 0 };
@@ -939,7 +942,7 @@
       ${rewards.length ? `<div class="m-reward">${t('reward')}: ${rewards.join(' ')}</div>` : ''}
       ${G.mode === 'zen' || love ? '' : nearHtml()}
       ${path}
-      <div class="m-actions">${S.chestReady ? `<button class="btn chest-btn" data-a="chest">${icon('i-chest')} ${t('openChest')}</button>` : ''}${nextBtn}${bonusBtn}${homeBtn}</div>`,
+      <div class="m-actions">${S.chestReady ? `<button class="btn chest-btn" data-a="chest">${icon('i-chest')} ${S.chestReady > 1 ? t('openChests').replace('{n}', chestWord(S.chestReady)) : t('openChest')}</button>` : ''}${nextBtn}${bonusBtn}${homeBtn}</div>`,
     {
       chest: () => openChest(false, () => showWin(true)),
       next: () => { G.mode === 'pack' ? startPack(G.pk + 1) : startLevel(G.n + 1); Ads.afterWin(); },
@@ -1011,7 +1014,7 @@
   const ECON = {
     level: 10, pack: 15, star: 5, perfect: 5, streakPer: 3, streakCap: 10, record: 5,
     daily: 50, dailyStreak: 10, freeHintEvery: 5, freeLensEvery: 4,
-    adCoins: 30, adCoinsPerDay: 5, heart: 60, bomb: 8,
+    adCoins: 30, adCoinsPerDay: 5, heart: 60, bomb: 8, update: 50,
     hints: { n: 3, p: 120 }, lenses: { n: 3, p: 100 },
   };
   const TRAIL_PRICE = [0, 0, 300, 500, 800, 1200, 1600, 2200];
@@ -1053,7 +1056,7 @@
     const ready = S.chestReady > 0, n = S.chest || 0;
     $('h-chest').classList.toggle('ready', ready);
     $('h-chest-fill').style.width = (ready ? 100 : Math.round(100 * n / CHEST_EVERY)) + '%';
-    $('h-chest-txt').textContent = ready ? t('chestReady') : t('chestIn').replace('{n}', CHEST_EVERY - n);
+    $('h-chest-txt').textContent = ready ? (S.chestReady > 1 ? t('chestsReady').replace('{n}', chestWord(S.chestReady)) : t('chestReady')) : t('chestIn').replace('{n}', CHEST_EVERY - n);
   }
   $('h-chest').addEventListener('click', () => { Sound.unlock(); if (S.chestReady > 0) openChest(); else { Sound.click(); toast(t('chestIn').replace('{n}', CHEST_EVERY - (S.chest || 0))); } });
 
@@ -1080,36 +1083,11 @@
     }
     return r;
   }
-  /** صندوق كنز مفصّل: الغطاء ينفصل عند الفتح ويظهر الضوء والكنز */
+  /** صندوق الكنز: رسمتين (مسكّر/مفتوح) من Dreamina على نفس الإطار، فالتبديل بينهن بيطلع كأنو الغطاء انفتح */
+  const CHEST_IMG = { closed: 'img/chest-closed.webp', open: 'img/chest-open.webp' };
+  Object.values(CHEST_IMG).forEach(src => { const i = new Image(); i.src = src; });     // تحميل مسبق: ما بيبيّن فراغ أول ما تنفتح النافذة
   function chestSvg() {
-    return `<svg class="cm-svg" viewBox="0 0 200 180" aria-hidden="true"><defs>
-      <linearGradient id="cb-w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cf8030"/><stop offset="1" stop-color="#7d4112"/></linearGradient>
-      <linearGradient id="cb-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3ad52"/><stop offset="1" stop-color="#bf6c22"/></linearGradient>
-      <linearGradient id="cb-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6b5"/><stop offset=".55" stop-color="#ffc82e"/><stop offset="1" stop-color="#e09400"/></linearGradient>
-      <radialGradient id="cb-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fffbe0"/><stop offset=".5" stop-color="#ffd65a"/><stop offset="1" stop-color="#ffb800" stop-opacity="0"/></radialGradient>
-      <clipPath id="cb-dome"><path d="M20 98C20 44 180 44 180 98z"/></clipPath></defs>
-      <ellipse cx="100" cy="166" rx="84" ry="9" fill="#000" opacity=".28"/>
-      <g class="cm-body">
-        <rect x="24" y="94" width="152" height="68" rx="11" fill="url(#cb-w)"/>
-        <path d="M70 96v64M100 96v64M130 96v64" stroke="#000" stroke-opacity=".14" stroke-width="1.6"/>
-        <rect x="35" y="94" width="17" height="68" fill="url(#cb-g)" stroke="#b97500" stroke-width="1"/>
-        <rect x="148" y="94" width="17" height="68" fill="url(#cb-g)" stroke="#b97500" stroke-width="1"/>
-        <rect x="24" y="151" width="152" height="12" rx="6" fill="url(#cb-g)" stroke="#b97500" stroke-width="1"/>
-        <g fill="#b46d00"><circle cx="43.5" cy="106" r="2.6"/><circle cx="43.5" cy="140" r="2.6"/><circle cx="156.5" cy="106" r="2.6"/><circle cx="156.5" cy="140" r="2.6"/></g>
-        <rect x="90" y="98" width="20" height="14" rx="3" fill="#6b3509"/>
-        <ellipse cx="100" cy="95" rx="73" ry="11" fill="#2a1104" class="cm-hole"/>
-        <ellipse cx="100" cy="95" rx="73" ry="11" fill="url(#cb-glow)" class="cm-inner"/>
-        <g class="cm-pile"><ellipse cx="70" cy="93" rx="14" ry="6" fill="url(#cb-g)"/><ellipse cx="100" cy="90" rx="16" ry="7" fill="url(#cb-g)"/><ellipse cx="132" cy="93" rx="14" ry="6" fill="url(#cb-g)"/><circle cx="86" cy="88" r="6" fill="#ff5d8f"/><circle cx="118" cy="87" r="5" fill="#4cc9f0"/></g>
-      </g>
-      <g class="cm-lid">
-        <path d="M20 98C20 44 180 44 180 98z" fill="url(#cb-l)"/>
-        <g clip-path="url(#cb-dome)"><rect x="35" y="40" width="17" height="64" fill="url(#cb-g)" stroke="#b97500" stroke-width="1"/><rect x="148" y="40" width="17" height="64" fill="url(#cb-g)" stroke="#b97500" stroke-width="1"/></g>
-        <path d="M44 74c10-16 32-24 56-24" stroke="#fff" stroke-opacity=".5" stroke-width="5" stroke-linecap="round" fill="none"/>
-        <rect x="18" y="90" width="164" height="14" rx="7" fill="url(#cb-g)" stroke="#b97500" stroke-width="1"/>
-        <rect x="88" y="86" width="24" height="28" rx="7" fill="url(#cb-g)" stroke="#b97500" stroke-width="1.2"/>
-        <circle cx="100" cy="97" r="4.2" fill="#6b3509"/><path d="M98 99h4l1.6 8h-7.2z" fill="#6b3509"/>
-        <g fill="#b46d00"><circle cx="43.5" cy="84" r="2.4"/><circle cx="156.5" cy="84" r="2.4"/></g>
-      </g></svg>`;
+    return `<div class="cm-svg cm-art" aria-hidden="true"><img class="cm-closed" src="${CHEST_IMG.closed}" alt="" draggable="false"><img class="cm-opened" src="${CHEST_IMG.open}" alt="" draggable="false"></div>`;
   }
   function lootTiles(r) {
     const tiles = [];
@@ -1119,66 +1097,118 @@
     if (r.style) tiles.push({ ic: '<span class="cm-emo">✨</span>', n: esc(styleName(r.style.kind, r.style.i)[S.set.lang] || ''), lb: t('rareLoot'), rare: 1 });
     return tiles;
   }
+  /** «3 صناديق» / «صندوقين» (بصيغة المفعول، وهيك مستعملة بكل النصوص) */
+  function chestWord(n) {
+    if (S.set.lang !== 'ar') return n + ' chests';
+    return n === 2 ? 'صندوقين' : n <= 10 ? n + ' صناديق' : n + ' صندوقاً';
+  }
+  // أماكن الصناديق بالمشهد لما يكونوا أكتر من واحد (بوحدة عرض الصندوق): الخلفيين أصغر وأعلى، والأماميين أكبر
+  const CHEST_SPOTS = {
+    1: [[0, 0, 1]],
+    2: [[-0.27, 0, 0.7], [0.27, 0, 0.7]],
+    3: [[-0.37, -0.13, 0.56], [0.37, -0.13, 0.56], [0, 0, 0.72]],
+    4: [[-0.2, -0.2, 0.5], [0.2, -0.2, 0.5], [-0.33, 0, 0.62], [0.33, 0, 0.62]],
+    5: [[-0.42, -0.2, 0.47], [0, -0.25, 0.5], [0.42, -0.2, 0.47], [-0.23, 0, 0.6], [0.23, 0, 0.6]],
+  };
+  /** فتح الصناديق. إذا في أكتر من صندوق جاهز بينفتحوا كلهم سوا: بيطقّوا واحد ورا التاني مع عدّاد، والجوائز بتنجمع ببطاقات وحدة */
   function openChest(big, after) {
-    if (!big) { if (!(S.chestReady > 0)) return; S.chestReady--; save(); }
-    const r = rollChest(big);
-    modal(`<div class="cm-fx" id="cm-fx"></div><h3>${t('chest')}</h3>
-      <div class="cm-stage" id="chest-big"><i class="cm-rays"></i><i class="cm-beam"></i>${chestSvg()}</div>
-      <div class="cm-zone"><p class="cm-tap" id="cm-tap">${t('tapOpen')}</p><div class="cm-loot hidden" id="chest-loot"></div></div>
+    let n = 1;
+    if (!big) { n = S.chestReady | 0; if (n <= 0) return; }
+    // الجوائز بتنحسب وبتنحفظ فوراً (مو بعد الحركة)، فإذا تسكّر التطبيق بنص المشهد ما بيضيع شي
+    const sum = { c: 0, h: 0, l: 0 }, styles = [];
+    for (let i = 0; i < n; i++) {
+      const r = rollChest(big);
+      sum.c += r.c || 0; sum.h += r.h || 0; sum.l += r.l || 0;
+      if (r.style) { S.own[r.style.kind].push(r.style.i); styles.push(r.style); }
+    }
+    if (!big) S.chestReady = 0;
+    S.coins += sum.c; S.hints += sum.h; S.lenses += sum.l; save();
+    const tiles = lootTiles(sum).concat(styles.map(st => ({ ic: '<span class="cm-emo">✨</span>', n: esc(styleName(st.kind, st.i)[S.set.lang] || ''), lb: t('rareLoot'), rare: 1 })));
+    const shown = Math.min(n, 5), spots = CHEST_SPOTS[shown];
+    let sky = '';
+    for (let i = 0; i < 16; i++) sky += `<i style="left:${(Math.random() * 96).toFixed(0)}%;top:${(Math.random() * 62).toFixed(0)}%;--z:${(5 + Math.random() * 8).toFixed(0)}px;--d:${(1.6 + Math.random() * 2).toFixed(1)}s;--dl:${(Math.random() * 2.4).toFixed(1)}s"></i>`;
+    modal(`<div class="cm-sky">${sky}</div><div class="cm-fx" id="cm-fx"></div>
+      <h3>${n > 1 ? `${t('chests')} <span class="cm-x" dir="ltr">×${n}</span>` : t('chest')}</h3>
+      <div class="cm-stage${n > 1 ? ' multi' : ''}" id="chest-big"><i class="cm-halo"></i><i class="cm-rays"></i><i class="cm-beam"></i>
+        ${spots.map((p, i) => `<div class="cm-chest" style="--x:${p[0]};--y:${p[1]};--s:${p[2]};--dl:${(i * 0.17).toFixed(2)}s;z-index:${3 + (p[1] === 0 ? 2 : 0)}">${chestSvg()}</div>`).join('')}
+        <b class="cm-count hidden" id="cm-count" dir="ltr"></b></div>
+      <div class="cm-zone"><p class="cm-tap" id="cm-tap">${t(n > 1 ? 'tapOpenN' : 'tapOpen')}</p><p class="cm-sum hidden" id="cm-sum">${t('chestsOpened').replace('{n}', chestWord(n))}</p><div class="cm-loot hidden" id="chest-loot"></div></div>
       <div class="m-actions"><button class="btn ad-btn hidden" data-a="dbl">${t('chestDouble')}</button><button class="btn primary hidden" data-a="ok">${t('collect')}</button></div>`, {
       dbl: () => Ads.reward('chest2', () => {
-        const extra = { c: r.c, h: r.h, l: r.l }; grant(extra);
+        grant({ c: sum.c, h: sum.h, l: sum.l });
         const loot = $('chest-loot');
         if (loot) loot.querySelectorAll('.cm-card b').forEach(el => { const m = /^\+(\d+)$/.exec(el.textContent.trim()); if (m) el.textContent = '+' + 2 * +m[1]; });
         const b = document.querySelector('#modal [data-a=dbl]'); if (b) { b.disabled = true; b.textContent = t('adDoubleDone'); }
         Sound.coins();
       }),
-      ok: () => { closeModal(); if (current === 'home') renderHome(); if (r.style) offerTry(r.style, after); else if (after) after(); },
+      ok: () => { closeModal(); updateTools(); coinUI(); if (current === 'home') renderHome(); if (styles[0]) offerTry(styles[0], after); else if (after) after(); },
     }, { locked: true, cls: ' chestm' });
     Sound.unlock();
-    const box = $('chest-big');
+    const stage = $('chest-big'), chests = [...stage.querySelectorAll('.cm-chest')], fx = $('cm-fx'), cnt = $('cm-count');
     let opened = false;
-    const burst = () => {
-      const fx = $('cm-fx'); if (!fx) return;
-      const cx = fx.clientWidth / 2, cy = box.offsetTop + box.offsetHeight * 0.42;
+    /** شظايا من مكان عنصر: عملات وجواهر ونجوم */
+    const burst = (el, count, power) => {
+      if (!fx || !el.isConnected) return;
+      const a = el.getBoundingClientRect(), o = fx.getBoundingClientRect();
+      const cx = a.left - o.left + a.width / 2, cy = a.top - o.top + a.height * 0.45;
+      const GEM = ['#ff5d8f', '#4cc9f0', '#57e39a', '#c77dff'];
       let h = '';
-      for (let i = 0; i < 26; i++) {
-        const ang = (-0.15 - Math.random() * 0.7) * Math.PI + (Math.random() < 0.5 ? 0 : 0);
-        const side = (i / 26) * 2 - 1;
-        const dx = side * 140 + (Math.random() - 0.5) * 40, dy = -(90 + Math.random() * 110);
-        const kind = i % 3 === 0 ? 'c' : i % 3 === 1 ? 's' : 'g';
-        h += `<b class="cm-p ${kind}" style="left:${cx}px;top:${cy}px;--dx:${dx.toFixed(0)}px;--dy:${dy.toFixed(0)}px;--rot:${(Math.random() * 720 - 360).toFixed(0)}deg;--dl:${(Math.random() * 0.18).toFixed(2)}s;--sz:${(14 + Math.random() * 12).toFixed(0)}px">${kind === 'c' ? icon('i-coin') : kind === 's' ? '✦' : '★'}</b>`;
+      for (let i = 0; i < count; i++) {
+        const side = (i / Math.max(1, count - 1)) * 2 - 1;
+        const dx = (side * 150 + (Math.random() - 0.5) * 50) * power, dy = -(80 + Math.random() * 130) * power;
+        const kind = i % 4 === 0 ? 'd' : i % 4 === 2 ? 's' : 'c';
+        h += `<b class="cm-p ${kind}" style="left:${cx.toFixed(0)}px;top:${cy.toFixed(0)}px;--dx:${dx.toFixed(0)}px;--dy:${dy.toFixed(0)}px;--rot:${(Math.random() * 720 - 360).toFixed(0)}deg;--dl:${(Math.random() * 0.2).toFixed(2)}s;--sz:${((12 + Math.random() * 13) * (0.75 + power * 0.25)).toFixed(0)}px${kind === 'd' ? ';color:' + GEM[i % GEM.length] : ''}">${kind === 'c' ? icon('i-coin') : kind === 'd' ? '◆' : '✦'}</b>`;
       }
-      fx.innerHTML = h;
+      fx.insertAdjacentHTML('beforeend', h);
+    };
+    const confetti = () => {
+      if (!fx) return;
+      const COL = ['#ff5d8f', '#ffd166', '#4cc9f0', '#57e39a', '#c77dff', '#fff'];
+      let h = '';
+      for (let i = 0; i < 26; i++) h += `<i class="cm-cf" style="left:${(Math.random() * 100).toFixed(0)}%;--c:${COL[i % COL.length]};--h:${(180 + Math.random() * 220).toFixed(0)}px;--rot:${(Math.random() * 900 - 450).toFixed(0)}deg;--d:${(1.5 + Math.random() * 1.2).toFixed(2)}s;--dl:${(Math.random() * 0.5).toFixed(2)}s"></i>`;
+      fx.insertAdjacentHTML('beforeend', h);
+    };
+    const pop = (el, last) => {
+      el.classList.remove('shake'); el.classList.add('open');
+      burst(el, n === 1 ? 30 : last ? 20 : 9, n === 1 || last ? 1 : 0.6);
+    };
+    const reveal = () => {
+      const loot = $('chest-loot'); if (!loot || !stage.isConnected) return;
+      updateTools(); coinUI();
+      if (n > 1) $('cm-sum').classList.remove('hidden');
+      loot.innerHTML = tiles.map((x, i) => `<div class="cm-card${x.rare ? ' rare' : ''}" style="animation-delay:${i * 0.18}s"><div class="cm-ic">${x.ic}</div><b dir="ltr"${x.cnt ? ` data-cnt="${x.n}"` : ''}>${x.cnt ? '+0' : x.n}</b><small>${x.lb}</small></div>`).join('');
+      loot.classList.remove('hidden');
+      loot.querySelectorAll('[data-cnt]').forEach(el => {
+        const to = +el.dataset.cnt, t0 = performance.now();
+        const step = now => { const k = Math.min(1, (now - t0) / 800); el.textContent = '+' + Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1 && el.isConnected) requestAnimationFrame(step); };
+        setTimeout(() => requestAnimationFrame(step), 300);
+      });
+      setTimeout(() => { Sound.reward(); }, 150);
+      const ok = document.querySelector('#modal [data-a=ok]'), dbl = document.querySelector('#modal [data-a=dbl]');
+      setTimeout(() => { if (ok) ok.classList.remove('hidden'); if (dbl && Ads.ready()) dbl.classList.remove('hidden'); }, 250 + tiles.length * 180);
     };
     const open = () => {
-      if (opened) return; opened = true;
+      if (opened || !stage.isConnected) return; opened = true;
       $('cm-tap').classList.add('hidden');
-      box.classList.add('shake');
+      chests.forEach(c => c.classList.add('shake'));
       vibrate([15, 30, 15]);
-      setTimeout(() => {
-        box.classList.remove('shake'); box.classList.add('open');
-        Sound.chest(); vibrate([20, 40, 30, 40, 80]);
-        burst();
-        const card = $('modal-card'); if (card) { card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 700); }
-      }, 480);
-      setTimeout(() => {
-        const lines = grant(r); void lines;
-        const loot = $('chest-loot'); if (!loot) return;
-        loot.innerHTML = lootTiles(r).map((x, i) => `<div class="cm-card${x.rare ? ' rare' : ''}" style="animation-delay:${i * 0.2}s"><div class="cm-ic">${x.ic}</div><b dir="ltr"${x.cnt ? ` data-cnt="${x.n}"` : ''}>${x.cnt ? '+0' : x.n}</b><small>${x.lb}</small></div>`).join('');
-        loot.classList.remove('hidden');
-        loot.querySelectorAll('[data-cnt]').forEach(el => {
-          const to = +el.dataset.cnt, t0 = performance.now();
-          const step = now => { const k = Math.min(1, (now - t0) / 800); el.textContent = '+' + Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1 && el.isConnected) requestAnimationFrame(step); };
-          setTimeout(() => requestAnimationFrame(step), 300);
-        });
-        setTimeout(() => { Sound.reward(); }, 150);
-        const ok = document.querySelector('#modal [data-a=ok]');
-        const dbl = document.querySelector('#modal [data-a=dbl]');
-        setTimeout(() => { if (ok) ok.classList.remove('hidden'); if (dbl && Ads.ready()) dbl.classList.remove('hidden'); }, 250 + lootTiles(r).length * 200);
-      }, 480 + 650);
+      const gap = n > 1 ? Math.max(90, Math.min(260, 1500 / n)) : 0, T0 = 480;
+      for (let i = 0; i < n; i++) setTimeout(() => {
+        if (!stage.isConnected) return;
+        if (i === 0) {
+          stage.classList.add('lit'); Sound.chest(); vibrate([20, 40, 30, 40, 80]);
+          const card = $('modal-card'); if (card) { card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 700); }
+        } else { Sound.coin(1 + Math.min(i, 10) * 0.06); vibrate(12); }
+        // الصناديق الظاهرة (5 كحد أقصى) بتنفتح بالتتابع مع العدّاد حتى لو العدد الحقيقي أكبر
+        const upTo = Math.floor((i + 1) * shown / n);
+        for (let k = 0; k < upTo; k++) if (!chests[k].classList.contains('open')) pop(chests[k], i === n - 1);
+        if (n > 1) { cnt.textContent = `${i + 1}/${n}`; cnt.classList.remove('hidden', 'tick'); void cnt.offsetWidth; cnt.classList.add('tick'); }
+        if (i === n - 1 && n > 1) confetti();
+      }, T0 + i * gap);
+      if (n === 1) setTimeout(confetti, T0 + 120);
+      setTimeout(reveal, T0 + (n - 1) * gap + 650);
     };
-    box.addEventListener('click', open);
+    stage.addEventListener('click', open);
     setTimeout(open, 2600);
   }
   // ===================== الميداليات =====================
@@ -1755,8 +1785,128 @@
   if (window.Cloud && Cloud.ok) { Cloud.onUser(onCloudUser); Cloud.start(); }
   document.addEventListener('visibilitychange', () => { if (document.hidden && cloudOn) { clearTimeout(cloudT); cloudPush(); } });
 
+  // ——— تحديث اللعبة من داخلها (تطبيق أندرويد من Google Play فقط) ———
+  // التطبيق بيسأل Google Play إذا في نسخة أحدث. إذا في: زر صغير بالرئيسية وسطر بالإعدادات موجودين دائماً،
+  // ونافذة اختيارية (مو إجبارية) بتنعرض بالرئيسية بس، مو بنص مرحلة: أول مرة فوراً، وبعدها مرة كل يومين،
+  // و3 مرات كحد أقصى لكل نسخة. «حدّث الآن» = تنزيل بالخلفية واللاعب مكمّل لعب، ولما يخلص بنسأله يعيد التشغيل.
+  // بعد التحديث: هدية عملات (ECON.update). الحالة محفوظة عالجهاز بس (مو بالسحابة) لأنها بتخص هالجهاز.
+  const UPD_KEY = 'siham.upd', UPD_EVERY = 2 * 864e5, UPD_MAX = 3;
+  const Upd = { on: false, st: 'none', code: 0, pct: 0, flex: true, vn: '', checkedAt: 0, manual: false, readyAsked: false, thanks: '', d: {} };
+  try { Upd.on = !!(NATIVE && NATIVE.updateCheck && NATIVE.versionCode); } catch (e) { /* ignore */ }
+  try { Upd.d = JSON.parse(localStorage.getItem(UPD_KEY) || '{}') || {}; } catch (e) { Upd.d = {}; }
+  const updSave = () => { try { localStorage.setItem(UPD_KEY, JSON.stringify(Upd.d)); } catch (e) { /* ignore */ } };
+  function updCheck(manual) {
+    if (!Upd.on) return;
+    if (manual) { Upd.manual = true; toast(t('updChecking')); }
+    else if (Date.now() - Upd.checkedAt < 30 * 60e3) return;
+    Upd.checkedAt = Date.now();
+    try { NATIVE.updateCheck(); } catch (e) { Upd.manual = false; }
+  }
+  /** زر الرئيسية وسطر الإعدادات حسب الحالة */
+  function updUI() {
+    const hb = $('h-update'), row = $('set-update'), st = Upd.st, has = Upd.on && st !== 'none';
+    hb.classList.toggle('hidden', !has);
+    hb.className = hb.className.replace(/ (available|progress|ready)/g, '') + (has ? ' ' + st : '');
+    $('h-update-b').textContent = st === 'progress' ? Upd.pct + '%' : st === 'ready' ? '✓' : '1';
+    row.classList.toggle('hidden', !Upd.on);
+    row.classList.toggle('has', has); row.classList.toggle('ready', st === 'ready');
+    $('set-upd-sub').textContent = st === 'available' ? t('updAvail') : st === 'progress' ? t('updDl') + ' ' + Upd.pct + '%' : st === 'ready' ? t('updReadyT')
+      : (Upd.vn ? t('updVer').replace('{v}', Upd.vn) + ' · ' : '') + t('updNone');
+    $('set-upd-b').textContent = st === 'available' ? t('updGo') : st === 'ready' ? '↻' : st === 'progress' ? Upd.pct + '%' : '›';
+  }
+  /** اللاعب قرر يحدّث (أو يثبّت النسخة يلي نزلت) */
+  function updGo() {
+    try {
+      if (Upd.st === 'ready') NATIVE.updateInstall();
+      else if (Upd.st !== 'available') return;
+      else if (Upd.flex) NATIVE.updateStart();      // نافذة Google Play الصغيرة بتأكد، وبعدها التنزيل بالخلفية
+      else NATIVE.openStore();                       // التحديث من جوّا اللعبة مو متاح على هالجهاز: صفحة المتجر
+    } catch (e) { /* ignore */ }
+  }
+  /** نافذة التحديث حسب الحالة: متوفر / عم ينزل / جاهز للتثبيت */
+  function updModal() {
+    const st = Upd.st;
+    if (!Upd.on || st === 'none') return;
+    if (st === 'progress') {
+      modal(`<div class="ne-ic upd">⬇️</div><h3>${t('updDl')}</h3><div class="upd-bar"><i id="upd-fill" style="width:${Upd.pct}%"></i></div><p class="upd-pct" id="upd-pct" dir="ltr">${Upd.pct}%</p><p>${t('updDlSub')}</p>
+        <div class="m-actions"><button class="btn primary" data-a="ok">${t('ok')}</button></div>`, { ok: closeModal }, { cls: 'newel', upd: st });
+    } else if (st === 'ready') {
+      Upd.readyAsked = true;
+      modal(`<div class="ne-ic upd ok">✅</div><h3>${t('updReadyT')}</h3><p>${t('updReadySub')}</p>
+        <div class="m-actions"><button class="btn primary" data-a="go">${t('updRestart')}</button><button class="btn" data-a="later">${t('later')}</button></div>`,
+      { go: () => { closeModal(); updGo(); }, later: closeModal }, { cls: 'newel', upd: st });
+    } else {
+      modal(`<div class="ne-tag upd">${t('updTag')}</div><div class="ne-ic upd">🚀</div><h3>${t('updTitle')}</h3><p>${t('updSub')}</p>
+        <p class="upd-gift">${t('updGift').replace('{n}', `${icon('i-coin')} <span dir="ltr">${ECON.update}</span>`)}</p>
+        <div class="m-actions"><button class="btn primary" data-a="go">${t('updNow')}</button><button class="btn" data-a="later">${t('later')}</button></div>`,
+      { go: () => { closeModal(); updGo(); }, later: closeModal }, { cls: 'newel', upd: st });
+    }
+  }
+  /** السؤال التلقائي: بالرئيسية بس، وبدون إلحاح */
+  function maybeUpdate() {
+    if (!Upd.on || current !== 'home' || modalOpen) return;
+    if (Upd.thanks) {
+      const v = Upd.thanks; Upd.thanks = '';
+      modal(`<div class="ne-ic upd ok">🎉</div><h3>${t('updThanksT')}</h3><p>${t('updThanksSub').replace('{v}', `<b dir="ltr">${esc(v)}</b>`)}</p>
+        <p class="upd-gift">${icon('i-coin')} <span dir="ltr">+${ECON.update}</span></p>
+        <div class="m-actions"><button class="btn primary" data-a="ok">${t('ok')}</button></div>`, { ok: closeModal }, { cls: 'newel' });
+      Sound.reward(); coinUI();
+      return;
+    }
+    if (S.level < 2) return;
+    if (Upd.st === 'ready') { if (!Upd.readyAsked) updModal(); return; }
+    if (Upd.st !== 'available' || (Upd.d.n || 0) >= UPD_MAX || Date.now() - (Upd.d.later || 0) < UPD_EVERY) return;
+    Upd.d.n = (Upd.d.n || 0) + 1; Upd.d.later = Date.now(); updSave();
+    updModal();
+  }
+  /** أحداث التحديث من تطبيق أندرويد */
+  window.__updEvent = function (type, a, b) {
+    const manual = Upd.manual, was = Upd.st;
+    if (type === 'available') {
+      Upd.manual = false; Upd.st = 'available'; Upd.code = a | 0; Upd.flex = !!b;
+      if (Upd.d.code !== Upd.code) { Upd.d.code = Upd.code; Upd.d.n = 0; Upd.d.later = 0; updSave(); }      // نسخة أحدث من يلي سألنا عنها: العدّ من أول
+      updUI();
+      if (manual) { if (!modalOpen) updModal(); } else maybeUpdate();
+    } else if (type === 'none' || type === 'error') {
+      Upd.manual = false;
+      if (type === 'none') Upd.st = 'none';
+      updUI();
+      if (manual) toast(t(type === 'none' ? 'updNone' : 'updErr'), 2600);
+    } else if (type === 'progress') {
+      Upd.manual = false; Upd.st = 'progress'; Upd.pct = was === 'progress' ? Math.max(Upd.pct, a | 0) : a | 0;
+      updUI();
+      if (was !== 'progress') toast(t('updStarted'), 3000);
+      if (modalOpen && modalOpen.upd === 'progress' && $('upd-fill')) { $('upd-fill').style.width = Upd.pct + '%'; $('upd-pct').textContent = Upd.pct + '%'; }
+    } else if (type === 'ready') {
+      Upd.manual = false; Upd.st = 'ready'; if (a) Upd.code = a | 0;
+      updUI();
+      if (was === 'ready') return;
+      if (modalOpen && modalOpen.upd) updModal();                                   // نافذة التنزيل مفتوحة: بتتحول لـ«جاهز»
+      else if (current === 'home' && !modalOpen) maybeUpdate();
+      else toast(t('updReadyToast'), 3500);                                         // بنص مرحلة: ما منقاطعه
+    } else if (type === 'canceled') {
+      // اللاعب رفض بنافذة Google Play أو لغى التنزيل = «لاحقاً». منطلب معلومات جديدة لأن القديمة بتنستعمل مرة وحدة
+      Upd.st = 'available'; Upd.d.later = Date.now(); updSave(); updUI();
+      setTimeout(() => { Upd.checkedAt = 0; updCheck(); }, 1500);
+    } else if (type === 'failed') {
+      Upd.st = 'available'; Upd.flex = false; updUI();       // الضغطة الجاية بتفتح صفحة المتجر
+      if (modalOpen && modalOpen.upd) closeModal();
+      toast(t('updFail'), 3800);
+    } else if (type === 'installing') toast(t('updInstalling'), 4000);
+  };
+  (function updInit() {
+    if (!Upd.on) return;
+    let vc = 0;
+    try { vc = NATIVE.versionCode() | 0; Upd.vn = String(NATIVE.versionName() || ''); } catch (e) { /* ignore */ }
+    // اللعبة انفتحت بنسخة أحدث من آخر مرة على هالجهاز = اللاعب حدّث: هدية وشكر (أول تشغيل بعد التنزيل ما بينحسب)
+    if (vc && Upd.d.vc && vc > Upd.d.vc) { S.coins += ECON.update; save(); Upd.thanks = Upd.vn || String(vc); Upd.d.n = 0; Upd.d.later = 0; Upd.d.code = 0; }
+    if (vc && Upd.d.vc !== vc) { Upd.d.vc = vc; updSave(); }
+    setTimeout(updCheck, 2500);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) updCheck(); });
+  })();
+
   // للاختبار
-  window.__siham = { engine, G, S: () => S, runLoad, runClear, resumeRun, startLevel, startDaily, startZen, idleNudge, startPack, startGift, decodeGift, openChest, maybeLogin, show, accountModal, mergeSave };
+  window.__siham = { engine, G, S: () => S, runLoad, runClear, resumeRun, startLevel, startDaily, startZen, idleNudge, startPack, startGift, decodeGift, openChest, maybeLogin, show, accountModal, mergeSave, Upd, maybeUpdate, updModal };
 
   applyI18n(); applyTheme(); applyStyle(); show('home');
   checkGift();

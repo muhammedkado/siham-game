@@ -66,6 +66,7 @@
       <div class="stat-pill"><svg class="ico star"><use href="#i-star"/></svg><b id="h-stars">0</b></div>
       <div class="stat-pill hide-sm"><svg class="ico"><use href="#i-image"/></svg><b id="h-pics">0</b></div>
       <span class="grow"></span>
+      <button class="icon-btn upd-btn hidden" id="h-update" aria-label="update"><span aria-hidden="true">🚀</span><i id="h-update-b"></i></button>
       <button class="icon-btn" data-go="settings" aria-label="settings"><svg class="ico"><use href="#i-gear"/></svg></button>
     </div>
 
@@ -84,7 +85,7 @@
     <div class="mystery">
       <canvas id="h-mystery" width="160" height="160"></canvas>
       <div class="mystery-label"><span data-i18n="nextPic"></span><b>؟</b></div>
-      <button class="chest-bar" id="h-chest"><svg class="ico chest-ic"><use href="#i-chest"/></svg><span class="cb-track"><span class="cb-fill" id="h-chest-fill"></span></span><small id="h-chest-txt"></small></button>
+      <button class="chest-bar" id="h-chest"><img class="chest-ic" src="img/chest-closed.webp" alt="" draggable="false"><span class="cb-track"><span class="cb-fill" id="h-chest-fill"></span></span><small id="h-chest-txt"></small></button>
     </div>
 
     <button class="resume-pill hidden" id="h-resume"><i class="rp-ic">▶</i><span id="h-resume-t"></span><b id="h-resume-p" dir="ltr"></b></button>
@@ -255,12 +256,13 @@
       <label class="set-row"><span data-i18n="sound"></span><input type="checkbox" class="switch" id="set-sound"></label>
       <label class="set-row"><span data-i18n="vibration"></span><input type="checkbox" class="switch" id="set-vibe"></label>
       <label class="set-row"><span><span data-i18n="safeTap"></span><small data-i18n="safeTapSub"></small></span><input type="checkbox" class="switch" id="set-safe"></label>
+      <button class="set-row hidden" id="set-update"><span><span data-i18n="updRow"></span><small id="set-upd-sub"></small></span><b id="set-upd-b">›</b></button>
       <button class="set-row" id="set-account"><span><span data-i18n="account"></span><small id="set-acc-sub"></small></span><b>›</b></button>
       <button class="set-row hidden" id="set-privacy"><span data-i18n="privacyOpts"></span><b>›</b></button>
       <a class="set-row" id="set-policy" href="https://muhammedkado.github.io/siham-game/privacy.html" target="_blank" rel="noopener"><span data-i18n="privacyPolicy"></span><b>›</b></a>
       <a class="set-row apk-row hidden" id="set-apk" href="siham.apk" download="siham.apk"><span><span data-i18n="getApk"></span><small data-i18n="getApkSub"></small></span><b>⬇</b></a>
       <button class="btn-danger" id="set-reset" data-i18n="reset"></button>
-      <p class="version">Siham 3.13.2</p>
+      <p class="version">Siham 3.14</p>
     </div>
   </section>
 
