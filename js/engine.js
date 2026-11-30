@@ -397,7 +397,7 @@
         }
         if (score > bestScore) { bestScore = score; best = a; }
       }
-      this.hint = { id: best.id, t: 8 };
+      this.hint = { id: best.id, t: 14, t0: this.time };
       // إذا كانت الرقعة مكبّرة ننقل الكاميرا للسهم
       if (this.zoomed) {
         const p = best.pts[best.pts.length - 1];
@@ -683,6 +683,8 @@
       }
       // علامات العناصر الخاصة (برق / قنبلة) ومسار القنبلة المشتعلة
       this._specials(lw, animIds);
+      // التلميح: مسار الخروج + يد بتكبس عالسهم
+      if (this.hint && !animIds.has(this.hint.id)) this._drawHint(lw);
       // العدسة
       if (this.lens) this._drawLens(lw);
       // لمعة الفوز تمر على اللوحة (باستخدام source-atop السريع بدون قص مسارات ثقيل)
@@ -832,6 +834,59 @@
       if (a.boom) return BURNT_C;
       if (!a.lit) return BOMB_C;
       return a.fuse <= 3 && Math.sin(this.time * 9) > 0 ? BOMB_HOT : BOMB_LIT;
+    }
+    /** التلميح واضح: خط مضيء على مسار خروج السهم مع أسهم صغيرة ماشية لبرّا، ويد بتكبس على راس السهم */
+    _drawHint(lw) {
+      const ctx = this.ctx, v = this.view, th = this.theme, a = this.arrows[this.hint.id];
+      if (!a || !a.alive) return;
+      const [dx, dy] = DIRS[a.dir], p = a.pts[a.pts.length - 1];
+      const len = (a.dir === 0 ? this.W - p[0] : a.dir === 2 ? p[0] : a.dir === 1 ? this.H - p[1] : p[1]) + 0.6;
+      const t = this.time - (this.hint.t0 || 0), fadeIn = clamp(t / 0.35, 0, 1);
+      const x0 = p[0] + dx * 0.55, y0 = p[1] + dy * 0.55, x1 = p[0] + dx * len, y1 = p[1] + dy * len;
+      ctx.save();
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      // السهم نفسه بيلمع (حتى بستايلات الأسهم الملوّنة)
+      const pts = a.pts.length > 1 ? a.pts : [[p[0] - dx * 0.3, p[1] - dy * 0.3], p];
+      ctx.globalAlpha = (0.3 + 0.25 * Math.sin(t * 7)) * fadeIn; ctx.strokeStyle = th.accent; ctx.lineWidth = Math.max(lw * 4.5, 12 / v.s);
+      strokePoly(ctx, pts);
+      ctx.globalAlpha = 0.9 * fadeIn; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(lw * 0.5, 1.4 / v.s); ctx.setLineDash([0.25, 0.25]); ctx.lineDashOffset = -t * 1.4;
+      strokePoly(ctx, pts); ctx.setLineDash([]);
+      // شريط مضيء على طول المسار
+      ctx.globalAlpha = 0.22 * fadeIn; ctx.strokeStyle = th.accent; ctx.lineWidth = Math.max(lw * 4, 10 / v.s);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      // أسهم صغيرة (›) ماشية لبرّا اللوحة
+      const step = Math.max(1.1, 26 / v.s), off = (t * 2.2 * Math.max(1, step / 1.6)) % step, hs = Math.max(0.24, 7 / v.s), wch = Math.max(lw * 1.1, 2.4 / v.s);
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.strokeStyle = pass ? th.accent : '#fff'; ctx.lineWidth = pass ? wch : wch + Math.max(2 / v.s, lw * 0.6);
+        for (let d = 0.9 + off; d < len - 0.2; d += step) {
+          const cx = p[0] + dx * d, cy = p[1] + dy * d;
+          ctx.globalAlpha = clamp(1 - (d - 0.9) / Math.max(2, len), 0.25, 1) * fadeIn;
+          ctx.beginPath();
+          ctx.moveTo(cx - dx * hs - dy * hs, cy - dy * hs + dx * hs); ctx.lineTo(cx, cy); ctx.lineTo(cx - dx * hs + dy * hs, cy - dy * hs - dx * hs);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      // اليد بإحداثيات الشاشة (بتضل بحجم واضح حتى عاللوحات الكبيرة)
+      ctx.save();
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      const hx = v.ox + (this._sh || 0) + p[0] * v.s, hy = v.oy + p[1] * v.s;
+      const cyc = (t % 1.2) / 1.2, press = cyc < 0.35 ? cyc / 0.35 : cyc < 0.5 ? 1 : Math.max(0, 1 - (cyc - 0.5) / 0.3);
+      if (cyc > 0.32 && cyc < 0.95) {           // حلقة لحظة الكبسة
+        const k = (cyc - 0.32) / 0.63;
+        ctx.globalAlpha = (1 - k) * 0.85 * fadeIn; ctx.strokeStyle = th.accent; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(hx, hy, 8 + k * 26, 0, 7); ctx.stroke();
+      }
+      const fs = clamp(v.s * 1.5, 38, 52), down = a.dir === 1;      // سهم نازل لتحت: اليد بتجي من فوق كي ما تغطّي المسار
+      const lift = (1 - press) * fs * 0.28;
+      ctx.globalAlpha = fadeIn;
+      ctx.translate(hx, hy + (down ? -lift : lift));
+      ctx.rotate(down ? 0.18 : -0.18);
+      ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+      ctx.font = fs.toFixed(0) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = down ? 'bottom' : 'top';
+      ctx.fillText(down ? '👇' : '👆', fs * 0.06, down ? fs * 0.12 : -fs * 0.12);
+      ctx.restore();
     }
     _specials(lw, animIds) {
       const ctx = this.ctx, v = this.view;
