@@ -891,3 +891,6 @@ body[data-theme="dark"] .sh-btn.on{color:#4ade80}
 /* الصدارة: الأسماء اللاتينية تُقصّ من نهايتها الصحيحة وتبقى محاذاة القائمة واحدة */
 [dir="rtl"] .rk-name{text-align:right}
 [dir="ltr"] .rk-name{text-align:left}
+/* v3.15b: حدّ أدنى 13px للنصوص الثانوية المتبقية */
+.ld small,.ac-prof .sub,.ac-del,.win .m-stats>div,.win .mc-rows,.md-rows small,.md-card .num,.md-card small,.md-card .md-cond,#game .bar .nudge{font-size:13px}
+.md-card .md-cond{-webkit-line-clamp:4}
