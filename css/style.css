@@ -816,3 +816,78 @@ body[data-theme="night"] .md-card.got.t3,body[data-theme="dark"] .md-card.got.t3
 .upd-pct{font-weight:800;margin:0 0 8px}
 #set-update.has b{color:#fff;background:var(--danger);border-radius:999px;padding:2px 12px;font-size:13px}
 #set-update.ready b{background:var(--ok)}
+
+/* ================= v3.15: إصلاحات التصميم (تباين، اتجاه، وضوح) ================= */
+/* نص ثانوي أغمق: 5.6:1 بدل 4.3:1 (فاتح)، و6.4:1 بدل 3.6:1 (راحة العين) */
+:root{--sub:#5a6280}
+body[data-theme="sepia"]{--sub:#6b5642}
+/* الأزرار الرئيسية بالتدرّج: نص كحلي #1D2340 (5.3 / 6.6 / 9.7:1) بدل الأبيض (2.9 / 2.4 / 1.6:1) */
+.btn-primary.big,.btn.primary,.btn.chest-btn,.rk-acc.guest i,.chest-bar.ready small,.lv.cur{color:#1d2340;text-shadow:none}
+.btn-primary.big small{opacity:1}
+/* شارة «جديد»: أبيض على أحمر داكن 5.3:1 */
+.card-new,.pk-head .new,.ne-tag{background:#c8323c}
+/* نص ثانوي لا يقل عن 13px */
+.mode-card small,.set-row small,.chest-bar small,.rk-note,.rk-acc-t small,.progress span,.tool,.bottom-nav button,.version,.rk-v.small{font-size:13px}
+#h-daily{display:block;line-height:1.35}
+#h-daily .ico{vertical-align:-2px}
+
+/* اللعب: التلميح فوق صف الأدوات بدل أن يغطي القلوب والعدّادات */
+.hud .coach{position:fixed;top:auto;bottom:calc(122px + env(safe-area-inset-bottom));left:max(16px,calc(50% - 264px));right:max(16px,calc(50% - 264px));z-index:9;padding:10px 14px;font-size:14.5px}
+/* خلفية أهدأ أثناء اللعب: الأسهم الخلفية خافتة (≈25%) ومموّهة */
+:root{--wash-game:rgba(244,246,251,.75)}
+body[data-theme="dark"]{--wash-game:rgba(15,12,34,.72)}
+body[data-theme="sepia"]{--wash-game:rgba(243,234,216,.74)}
+#game::before{background:var(--wash-game)}
+#app:has(#game.active)::before{inset:-12px;filter:blur(4px)}
+body[data-theme="sepia"] #app:has(#game.active)::before{filter:sepia(.55) saturate(.9) blur(4px)}
+
+/* الرئيسية: اللوحة القادمة مموّهة بدل شكل رمادي فارغ */
+#h-mystery{filter:blur(7px) saturate(.95) drop-shadow(0 10px 22px rgba(80,60,140,.18))}
+
+/* اتجاه القراءة: «التالي ←» بالعربية و"Next →" بالإنجليزية؛ كل أسهم صفوف الإعدادات ‹ */
+.fwd{display:inline-block}
+[dir="rtl"] .fwd{transform:scaleX(-1)}
+#set-account,#set-update{width:100%;text-align:start}
+#set-account b{color:var(--sub);font-size:22px}
+[dir="rtl"] #set-account b{transform:scaleX(-1)}
+
+/* نافذة الفوز: اللوحة والنجوم والعملات والزر أولاً، والإحصائيات خلف «التفاصيل ▾» */
+.m-more-btn{display:block;margin:0 auto 6px;padding:6px 14px;border-radius:999px;font-weight:800;font-size:14px;color:var(--ink)}
+.m-more-btn:active{background:var(--cell)}
+.win:not(.more) .m-more,.win:not(.more) .mc-rows{display:none}
+.win:not(.more) .m-coins{justify-content:center}
+.m-chips span{flex-wrap:wrap;row-gap:0}
+.m-chips small{flex-basis:100%;text-align:center;font-size:13px;font-weight:700;color:var(--sub);line-height:1.3}
+.win .m-chips span{font-size:15px}
+
+/* نافذة الخسارة: «فرصة ثانية» الزر الرئيسي الوحيد، و«الرئيسية» رابط نصي */
+.btn.link{background:none;box-shadow:none;color:var(--sub);font-size:15px;padding:8px;text-decoration:underline;text-underline-offset:4px}
+
+/* المراحل: خلايا معتمة، والمقفلة تعرض رقمها وقفلاً صغيراً */
+.lv{background:var(--card)}
+.lv.cur{background:var(--candy)}
+.lv.locked{opacity:1;color:var(--sub);font-size:18px;box-shadow:var(--shadow)}
+.lv.locked .ico{width:13px;height:13px;color:var(--sub)}
+
+/* المعرض: ظلال أوضح للوحات المقفلة + قفل، وبلا شريط تمرير */
+.gal{position:relative}
+.gal.locked canvas{filter:brightness(.86) contrast(1.15)}
+body[data-theme="dark"] .gal.locked canvas{filter:brightness(1.7)}
+.gal-lock{position:absolute;top:8px;inset-inline-start:8px;width:24px;height:24px;border-radius:8px;background:#5a6280;color:#fff;display:grid;place-items:center;font-style:normal;z-index:1}
+.gal-lock .ico{width:14px;height:14px}
+.scroll{scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+
+/* المتجر: السعر غير المتاح باهت مع «ينقصك N»، والمُفعّل علامة لا زر */
+.sh-btn.buy.poor{filter:grayscale(1);opacity:.6;box-shadow:none}
+.sh-need{font-size:13px;font-weight:800;color:#b42318;margin-top:-2px;text-align:center}
+body[data-theme="dark"] .sh-need{color:#ff9b93}
+.sh-btn.on{background:none;color:#15803d;box-shadow:none;padding:6px 8px;cursor:default}
+body[data-theme="dark"] .sh-btn.on{color:#4ade80}
+
+/* الميداليات: سطر يشرح شرط كل ميدالية معروفة (النص الكامل عند اللمس) */
+.md-card .md-cond{font-size:12px;font-weight:600;color:var(--sub);line-height:1.35;padding:0 4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
+/* الصدارة: الأسماء اللاتينية تُقصّ من نهايتها الصحيحة وتبقى محاذاة القائمة واحدة */
+[dir="rtl"] .rk-name{text-align:right}
+[dir="ltr"] .rk-name{text-align:left}

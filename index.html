@@ -62,12 +62,12 @@
   <!-- ===== الرئيسية ===== -->
   <section class="screen active" id="home">
     <div class="home-top">
-      <button class="stat-pill coin-pill" data-go="shop"><svg class="ico"><use href="#i-coin"/></svg><b id="h-coins">0</b><i class="plus">+</i></button>
+      <button class="stat-pill coin-pill" data-go="shop" aria-label="المتجر" data-i18n-aria="shop"><svg class="ico"><use href="#i-coin"/></svg><b id="h-coins">0</b><i class="plus">+</i></button>
       <div class="stat-pill"><svg class="ico star"><use href="#i-star"/></svg><b id="h-stars">0</b></div>
       <div class="stat-pill hide-sm"><svg class="ico"><use href="#i-image"/></svg><b id="h-pics">0</b></div>
       <span class="grow"></span>
-      <button class="icon-btn upd-btn hidden" id="h-update" aria-label="update"><span aria-hidden="true">🚀</span><i id="h-update-b"></i></button>
-      <button class="icon-btn" data-go="settings" aria-label="settings"><svg class="ico"><use href="#i-gear"/></svg></button>
+      <button class="icon-btn upd-btn hidden" id="h-update" aria-label="تحديث جديد متوفر" data-i18n-aria="updAvail"><span aria-hidden="true">🚀</span><i id="h-update-b"></i></button>
+      <button class="icon-btn" data-go="settings" aria-label="الإعدادات" data-i18n-aria="settings"><svg class="ico"><use href="#i-gear"/></svg></button>
     </div>
 
     <div class="logo">
@@ -126,9 +126,9 @@
   <!-- ===== اللعب ===== -->
   <section class="screen" id="game">
     <header class="bar">
-      <button class="icon-btn" id="g-back" aria-label="back"><svg class="ico flip"><use href="#i-back"/></svg></button>
+      <button class="icon-btn" id="g-back" aria-label="رجوع" data-i18n-aria="back"><svg class="ico flip"><use href="#i-back"/></svg></button>
       <h2 id="g-title"></h2>
-      <button class="icon-btn" id="g-restart" aria-label="restart"><svg class="ico"><use href="#i-restart"/></svg></button>
+      <button class="icon-btn" id="g-restart" aria-label="إعادة" data-i18n-aria="replay"><svg class="ico"><use href="#i-restart"/></svg></button>
       <button class="nudge hidden" id="nudge"><span class="nudge-ic">💡</span><span id="nudge-t"></span></button>
     </header>
     <div class="hud">
@@ -156,7 +156,7 @@
   <!-- ===== المراحل ===== -->
   <section class="screen" id="levels">
     <header class="bar">
-      <button class="icon-btn" data-go="home" aria-label="back"><svg class="ico flip"><use href="#i-back"/></svg></button>
+      <button class="icon-btn" data-go="home" aria-label="رجوع" data-i18n-aria="back"><svg class="ico flip"><use href="#i-back"/></svg></button>
       <h2 data-i18n="levels"></h2>
       <span class="icon-btn ghost"></span>
     </header>
@@ -166,7 +166,7 @@
   <!-- ===== حيوانات من أسهم ===== -->
   <section class="screen" id="pack">
     <header class="bar">
-      <button class="icon-btn" data-go="home" aria-label="back"><svg class="ico flip"><use href="#i-back"/></svg></button>
+      <button class="icon-btn" data-go="home" aria-label="رجوع" data-i18n-aria="back"><svg class="ico flip"><use href="#i-back"/></svg></button>
       <h2 data-i18n="packTitle"></h2>
       <span class="icon-btn ghost" id="pack-count"></span>
     </header>
@@ -177,7 +177,7 @@
   <!-- ===== المتجر ===== -->
   <section class="screen" id="shop">
     <header class="bar">
-      <button class="icon-btn" data-go="back" aria-label="back"><svg class="ico flip"><use href="#i-back"/></svg></button>
+      <button class="icon-btn" data-go="back" aria-label="رجوع" data-i18n-aria="back"><svg class="ico flip"><use href="#i-back"/></svg></button>
       <h2 data-i18n="shop"></h2>
       <div class="stat-pill coin-pill"><svg class="ico"><use href="#i-coin"/></svg><b id="s-coins">0</b></div>
     </header>
@@ -193,7 +193,7 @@
   <!-- ===== المعرض ===== -->
   <section class="screen" id="gallery">
     <header class="bar">
-      <button class="icon-btn" data-go="home" aria-label="back"><svg class="ico flip"><use href="#i-back"/></svg></button>
+      <button class="icon-btn" data-go="home" aria-label="رجوع" data-i18n-aria="back"><svg class="ico flip"><use href="#i-back"/></svg></button>
       <h2 data-i18n="gallery"></h2>
       <span class="icon-btn ghost" id="gal-count"></span>
     </header>
@@ -204,7 +204,7 @@
   <!-- ===== المتصدّرون ===== -->
   <section class="screen" id="medals">
     <header class="bar">
-      <button class="icon-btn" data-go="back" aria-label="back"><svg class="ico flip"><use href="#i-back"/></svg></button>
+      <button class="icon-btn" data-go="back" aria-label="رجوع" data-i18n-aria="back"><svg class="ico flip"><use href="#i-back"/></svg></button>
       <h2 data-i18n="medals"></h2>
       <span class="icon-btn ghost"></span>
     </header>
@@ -214,7 +214,7 @@
 
   <section class="screen" id="ranks">
     <header class="bar">
-      <button class="icon-btn" data-go="back" aria-label="back"><svg class="ico flip"><use href="#i-back"/></svg></button>
+      <button class="icon-btn" data-go="back" aria-label="رجوع" data-i18n-aria="back"><svg class="ico flip"><use href="#i-back"/></svg></button>
       <h2 data-i18n="ranks"></h2>
       <span class="icon-btn ghost"></span>
     </header>
@@ -232,7 +232,7 @@
   <!-- ===== الإعدادات ===== -->
   <section class="screen" id="settings">
     <header class="bar">
-      <button class="icon-btn" data-go="back" aria-label="back"><svg class="ico flip"><use href="#i-back"/></svg></button>
+      <button class="icon-btn" data-go="back" aria-label="رجوع" data-i18n-aria="back"><svg class="ico flip"><use href="#i-back"/></svg></button>
       <h2 data-i18n="settings"></h2>
       <span class="icon-btn ghost"></span>
     </header>
