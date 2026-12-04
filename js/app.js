@@ -8,7 +8,7 @@
   const DEFAULT = {
     level: 1, stars: {}, hints: 3, lenses: 3, pics: {}, pack: {}, gifts: [], ad: { wins: 0, last: 0 },
     daily: { last: null, streak: 0 },
-    set: { theme: 'light', sound: true, music: true, vibe: true, lang: 'ar', safe: false },
+    set: { theme: 'light', sound: true, music: true, vibe: true, lang: 'ar', safe: true },
     seen: {},
     // اقتصاد اللعبة: عملات + ستايلات أسهم + صندوق كنز + هدية يومية
     coins: 50, own: { trail: [0, 1], skin: [0] }, eq: { trail: 1, skin: 0 }, chest: 0, chestReady: 0,
@@ -23,11 +23,12 @@
     lvPic: {},
   };
   const fresh = () => JSON.parse(JSON.stringify(DEFAULT));
-  let S;
-  try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = fresh(); }
+  let S, hadSave = false;
+  try { hadSave = !!localStorage.getItem(KEY); S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = fresh(); }
   // v3.2: «حماية اللمس الذكي» صارت مغلقة افتراضياً — مرة واحدة فقط للاعبين الحاليين (بعدها اختيارهم محفوظ)
   if (!S.seen) S.seen = {};
-  if (!S.seen.safeOff) { S.seen.safeOff = 1; S.set = Object.assign({}, S.set, { safe: false }); }
+  // design-fixes: اللاعب الجديد يبدأ واللمس الذكي مفعّل؛ الإطفاء لمرة واحدة يبقى للحفظ القديم فقط
+  if (!S.seen.safeOff) { S.seen.safeOff = 1; if (hadSave) S.set = Object.assign({}, S.set, { safe: false }); }
   S.set = Object.assign({}, DEFAULT.set, S.set);
   S.daily = Object.assign({}, DEFAULT.daily, S.daily);
   S.own = Object.assign(fresh().own, S.own); S.eq = Object.assign(fresh().eq, S.eq); S.login = Object.assign(fresh().login, S.login);
@@ -648,7 +649,7 @@
   function setLensUI(on) { engine.armLens(on); $('t-lens').classList.toggle('armed', on); }
 
   let coachTimer = 0;
-  function coach(txt) { const c = $('coach'); c.textContent = txt; c.classList.remove('hidden'); clearTimeout(coachTimer); coachTimer = setTimeout(hideCoach, 6500); }
+  function coach(txt) { const c = $('coach'); c.textContent = txt; c.classList.remove('hidden'); clearTimeout(coachTimer); coachTimer = setTimeout(hideCoach, 3000); }
   function hideCoach() { $('coach').classList.add('hidden'); }
 
   // ——— التواصل مع اللاعب ———
