@@ -8,7 +8,7 @@
   const DEFAULT = {
     level: 1, stars: {}, hints: 3, lenses: 3, pics: {}, pack: {}, gifts: [], ad: { wins: 0, last: 0 },
     daily: { last: null, streak: 0 },
-    set: { theme: 'light', sound: true, music: true, vibe: true, lang: 'ar', safe: false },
+    set: { theme: 'light', sound: true, music: true, vibe: true, lang: 'ar', safe: true },
     seen: {},
     // اقتصاد اللعبة: عملات + ستايلات أسهم + صندوق كنز + هدية يومية
     coins: 50, own: { trail: [0, 1], skin: [0] }, eq: { trail: 1, skin: 0 }, chest: 0, chestReady: 0,
@@ -23,11 +23,12 @@
     lvPic: {},
   };
   const fresh = () => JSON.parse(JSON.stringify(DEFAULT));
-  let S;
-  try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = fresh(); }
+  let S, hadSave = false;
+  try { hadSave = !!localStorage.getItem(KEY); S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = fresh(); }
   // v3.2: «حماية اللمس الذكي» صارت مغلقة افتراضياً — مرة واحدة فقط للاعبين الحاليين (بعدها اختيارهم محفوظ)
   if (!S.seen) S.seen = {};
-  if (!S.seen.safeOff) { S.seen.safeOff = 1; S.set = Object.assign({}, S.set, { safe: false }); }
+  // design-fixes: اللاعب الجديد يبدأ واللمس الذكي مفعّل؛ الإطفاء لمرة واحدة يبقى للحفظ القديم فقط
+  if (!S.seen.safeOff) { S.seen.safeOff = 1; if (hadSave) S.set = Object.assign({}, S.set, { safe: false }); }
   S.set = Object.assign({}, DEFAULT.set, S.set);
   S.daily = Object.assign({}, DEFAULT.daily, S.daily);
   S.own = Object.assign(fresh().own, S.own); S.eq = Object.assign(fresh().eq, S.eq); S.login = Object.assign(fresh().login, S.login);
@@ -212,6 +213,7 @@
     document.documentElement.lang = S.set.lang;
     document.documentElement.dir = S.set.lang === 'ar' ? 'rtl' : 'ltr';
     document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
   }
   function applyTheme() {
     document.body.dataset.theme = S.set.theme;
@@ -232,7 +234,7 @@
     assignTrend();
     const spec = Gen.levelSpec(S.level);
     const cv = $('h-mystery');
-    drawArt(cv, spec.pic, spec.w || spec.f, spec.mirror, 'silhouette', Gen.buildBoard(PICTURES.find(p => p.id === spec.pic), spec.w || spec.f, spec.mirror));
+    drawArt(cv, spec.pic, spec.w || spec.f, spec.mirror, 'full', Gen.buildBoard(PICTURES.find(p => p.id === spec.pic), spec.w || spec.f, spec.mirror));
     $('h-pack').textContent = Gen.packPics().filter(p => S.pack[p.id]).length + '/' + Gen.packPics().length;
     renderRank(); renderChestBar();
     const run = runLoad();
@@ -247,7 +249,7 @@
     const max = Math.max(S.level + 15, 40);
     let h = '';
     for (let n = 1; n <= max; n++) {
-      if (n > S.level) { h += `<button class="lv locked" disabled>${icon('i-lock')}</button>`; continue; }
+      if (n > S.level) { h += `<button class="lv locked" disabled aria-label="${t('level')} ${n} · ${t('locked')}">${n}${icon('i-lock')}</button>`; continue; }
       const st = S.stars[n] || 0;
       h += `<button class="lv ${n === S.level ? 'cur' : ''}" data-n="${n}">${n}<span class="st">${[1, 2, 3].map(i => icon('i-star', i <= st ? 'on' : '')).join('')}</span></button>`;
     }
@@ -262,7 +264,7 @@
     // الكلاسيكية + خرائط الترند اللي كشفها اللاعب بالمراحل
     const pics = Gen.journeyPics().concat(trendPics().filter(p => S.pics[p.id]).reverse());
     $('gal-count').textContent = pics.filter(p => S.pics[p.id]).length + '/' + pics.length;
-    g.innerHTML = pics.map(p => `<div class="gal ${S.pics[p.id] ? '' : 'locked'}"><canvas data-p="${p.id}"></canvas><span>${S.pics[p.id] ? p.name[S.set.lang] : '؟'}</span></div>`).join('');
+    g.innerHTML = pics.map(p => `<div class="gal ${S.pics[p.id] ? '' : 'locked'}">${S.pics[p.id] ? '' : `<i class="gal-lock" aria-label="${t('locked')}">${icon('i-lock')}</i>`}<canvas data-p="${p.id}"></canvas><span>${S.pics[p.id] ? p.name[S.set.lang] : '؟'}</span></div>`).join('');
     requestAnimationFrame(() => g.querySelectorAll('canvas').forEach(c => drawArt(c, c.dataset.p, 24, false, S.pics[c.dataset.p] ? 'full' : 'silhouette', picBoard(c.dataset.p))));
   }
 
@@ -647,7 +649,7 @@
   function setLensUI(on) { engine.armLens(on); $('t-lens').classList.toggle('armed', on); }
 
   let coachTimer = 0;
-  function coach(txt) { const c = $('coach'); c.textContent = txt; c.classList.remove('hidden'); clearTimeout(coachTimer); coachTimer = setTimeout(hideCoach, 6500); }
+  function coach(txt) { const c = $('coach'); c.textContent = txt; c.classList.remove('hidden'); clearTimeout(coachTimer); coachTimer = setTimeout(hideCoach, 3000); }
   function hideCoach() { $('coach').classList.add('hidden'); }
 
   // ——— التواصل مع اللاعب ———
@@ -918,12 +920,12 @@
         <div><span>${t('stToday')}</span><b>${S.today.n}</b></div>
       </div>
       <div class="m-chips">
-        <span title="${t('stAcc')}">${icon('i-target')}<b>${acc}%</b></span>
-        <span title="${t('stMiss')}">${icon('i-x')}<b>${G.misses}</b></span>
-        <span title="${t('stHints')}">${icon('i-bulb')}<b>${G.hintsUsed}</b></span>
-        ${G.best >= 3 ? `<span title="${t('bestStreak')}">${icon('i-fire')}<b>${G.best}</b></span>` : ''}
-        ${G.zapBest >= 2 ? `<span class="zp" title="${t('stZap')}">⚡<b>×${G.zapBest}</b></span>` : ''}
-        ${G.bombsOut ? `<span title="${t('stBombs')}">💣<b>${G.bombsOut}</b></span>` : ''}
+        <span title="${t('stAcc')}">${icon('i-target')}<b>${acc}%</b><small>${t('stAcc')}</small></span>
+        <span title="${t('stMiss')}">${icon('i-x')}<b>${G.misses}</b><small>${t('stMiss')}</small></span>
+        <span title="${t('stHints')}">${icon('i-bulb')}<b>${G.hintsUsed}</b><small>${t('stHints')}</small></span>
+        ${G.best >= 3 ? `<span title="${t('bestStreak')}">${icon('i-fire')}<b>${G.best}</b><small>${t('streak')}</small></span>` : ''}
+        ${G.zapBest >= 2 ? `<span class="zp" title="${t('stZap')}">⚡<b>×${G.zapBest}</b><small>${t('stZap')}</small></span>` : ''}
+        ${G.bombsOut ? `<span title="${t('stBombs')}">💣<b>${G.bombsOut}</b><small>${t('stBombs')}</small></span>` : ''}
       </div>`;
     const path = G.mode === 'journey' ? `<div class="m-path">${[0, 1, 2, 3, 4].map(i => {
       const n = G.n + i, cls = i === 0 ? 'cur' : n < S.level ? 'done' : n === S.level ? 'next' : '';
@@ -931,20 +933,22 @@
     }).join('')}</div>` : '';
     const bonusBtn = !love && !bonusDone && Ads.ready() ? `<button class="btn ad-btn" data-a="bonus">${coinsWon ? t('adDouble') : t('adBonus')}</button>` : '';
     const hasNextPack = G.mode === 'pack' && G.pk + 1 < Gen.packPics().length;
-    const nextBtn = G.mode === 'journey' || hasNextPack ? `<button class="btn primary" data-a="next">${t('next')} ➜</button>` : G.mode === 'zen' ? `<button class="btn primary" data-a="zen">${t('newZen')}</button>` : '';
+    const nextBtn = G.mode === 'journey' || hasNextPack ? `<button class="btn primary" data-a="next">${t('next')} <span class="fwd" aria-hidden="true">➜</span></button>` : G.mode === 'zen' ? `<button class="btn primary" data-a="zen">${t('newZen')}</button>` : '';
     const homeBtn = G.mode === 'pack' || G.mode === 'gift' ? `<button class="btn" data-a="pack">${t('more')} 🐾</button>` : `<button class="btn" data-a="home">${t('home')}</button>`;
     modal(`<h3>${love ? '❤️' : t('winTitle')}</h3><p>${sub}</p>
       <canvas id="m-pic"></canvas>
       ${G.mode === 'zen' ? '' : `<div class="m-stars">${[1, 2, 3].map(i => icon('i-star', i <= stars ? 'on' : '')).join('')}</div>`}
       ${flawless}
-      ${statsHtml}
       ${coinsWon ? `<div class="m-coins"><div class="mc-rows">${earn.filter(e => e[1]).map(e => `<span>${esc(e[0])}<b dir="ltr">+${e[1]}</b></span>`).join('')}</div><div class="mc-total">${icon('i-coin')}<b id="m-coin-n" dir="ltr">+0</b></div></div>` : ''}
       ${rewards.length ? `<div class="m-reward">${t('reward')}: ${rewards.join(' ')}</div>` : ''}
+      <button class="m-more-btn" data-a="more" aria-expanded="false">${t('details')} <span aria-hidden="true">▾</span></button>
+      <div class="m-more">${statsHtml}
       ${G.mode === 'zen' || love ? '' : nearHtml()}
-      ${path}
+      ${path}</div>
       <div class="m-actions">${S.chestReady ? `<button class="btn chest-btn" data-a="chest">${icon('i-chest')} ${S.chestReady > 1 ? t('openChests').replace('{n}', chestWord(S.chestReady)) : t('openChest')}</button>` : ''}${nextBtn}${bonusBtn}${homeBtn}</div>`,
     {
       chest: () => openChest(false, () => showWin(true)),
+      more: () => { const c = $('modal-card'), b = c.querySelector('.m-more-btn'), open = c.classList.toggle('more'); b.setAttribute('aria-expanded', open); b.firstChild.textContent = t('details') + ' '; b.lastChild.textContent = open ? '▴' : '▾'; },
       next: () => { G.mode === 'pack' ? startPack(G.pk + 1) : startLevel(G.n + 1); Ads.afterWin(); },
       zen: () => { startZen(); Ads.afterWin(); },
       home: () => { closeModal(); show('home'); Ads.afterWin(); },
@@ -977,11 +981,11 @@
     Music.stop(); idleStop();
     Sound.lose();
     const hp = ECON.heart * ((G.coinHearts || 0) + 1);
-    const chance = !G.usedChance ? `<button class="btn heart" data-a="chance">${t('secondChance')}</button>`
+    const chance = !G.usedChance ? `<button class="btn primary" data-a="chance">${t('secondChance')}</button>`
       : (ADS ? `<button class="btn heart" data-a="adheart">${t('adHeart')}</button>` : '')     // خيار الإعلان موجود دائماً: بلا حد، وحتى لو الإعلان لسا عم يحمّل
         + `<button class="btn heart ${S.coins < hp ? 'poor' : ''}" data-a="coinheart">${t('coinHeart').replace('{n}', `${icon('i-coin')} ${hp}`)}</button>`;
     const resume = () => { closeModal(); engine.addHearts(1); updateHud(false, true); updateBombChip(); setTimeout(runSave, 0); Music.start(G.style, G.seed); Music.setProgress(1 - engine.left / engine.total); idleArm(); };
-    modal(`<h3>💔</h3><h3 style="font-size:22px">${t('loseTitle')}</h3><p>${t('loseSub')}</p><div class="m-actions">${chance}<button class="btn primary" data-a="retry">${t('tryAgain')}</button><button class="btn" data-a="home">${t('home')}</button></div>`,
+    modal(`<h3>💔</h3><h3 style="font-size:22px">${t('loseTitle')}</h3><p>${t('loseSub')}</p><div class="m-actions">${chance}<button class="btn ${G.usedChance ? 'primary' : ''}" data-a="retry">${t('tryAgain')}</button><button class="btn link" data-a="home">${t('home')}</button></div>`,
       {
         chance: () => { G.usedChance = true; resume(); },
         adheart: () => Ads.rewardWait('heart', () => { G.adHearts = (G.adHearts || 0) + 1; resume(); }, $('modal-card').querySelector('[data-a="adheart"]')),
@@ -1285,7 +1289,7 @@
     const m = r && r.m; if (!m || typeof m !== 'object') return '';
     const n = Object.keys(m).filter(k => MEDALS.some(x => x.id === k)).length; if (!n) return '';
     const x = MEDALS[r.f] && m[MEDALS[r.f].id] ? MEDALS[r.f] : null;
-    return `<span class="rk-md">${x ? `<span class="md-disc xs">${medalSvg(x, medTier(x, m[x.id]), false)}</span>` : ''}<i dir="ltr">${n}</i></span>`;
+    return `<span class="rk-md" title="${t('medals')}: ${n}" aria-label="${t('medals')}: ${n}">${x ? `<span class="md-disc xs">${medalSvg(x, medTier(x, m[x.id]), false)}</span>` : ''}<i dir="ltr">${n}</i></span>`;
   }
   /** خزانة لاعب من لوحة الصدارة */
   function playerCard(r) {
@@ -1450,7 +1454,7 @@
       if (m.tiers && e < 3) { const need = tiersOf(m)[e], v = m.cur ? m.cur() : m.v(); pct = Math.min(100, Math.round(100 * v / need)); rc = ['#cf8a4c', '#9aa6b8', '#f2b400'][e]; }
       else if (m.legend && !e) { pct = Math.round(100 * Math.min(m.goal, m.v()) / m.goal); rc = '#c98bff'; }
       const disc = medalDisc(m, tierShow || (m.legend ? 5 : m.secret ? 4 : 1), '', !tierShow);
-      return `<button class="md-card ${tierShow ? 'got t' + tierShow : ''} ${m.legend ? 'legend' : ''}" data-md="${i}"><span class="md-ring${rc ? '' : ' none'}" style="--p:${pct};--rc:${rc || 'transparent'}">${disc}</span><b>${nm}</b>${prog}</button>`;
+      return `<button class="md-card ${tierShow ? 'got t' + tierShow : ''} ${m.legend ? 'legend' : ''}" data-md="${i}"><span class="md-ring${rc ? '' : ' none'}" style="--p:${pct};--rc:${rc || 'transparent'}">${disc}</span><b>${nm}</b>${m.secret && !e ? '' : `<small class="md-cond">${mDesc(m)}</small>`}${prog}</button>`;
     }).join('');
     $('md-grid').querySelectorAll('[data-md]').forEach(b => b.addEventListener('click', () => { Sound.click(); medalInfo(MEDALS[+b.dataset.md]); }));
   }
@@ -1512,7 +1516,7 @@
     const g = $('shop-grid');
     if (shopTab === 'tools') {
       const tools = [{ k: 'h', n: ECON.hints.n, p: ECON.hints.p, ic: '💡', lbl: t('buyHints'), have: S.hints }, { k: 'l', n: ECON.lenses.n, p: ECON.lenses.p, ic: '🔍', lbl: t('buyLenses'), have: S.lenses }];
-      g.innerHTML = tools.map((x, i) => `<div class="sh-card tool-card"><div class="sh-ic">${x.ic}<i>${x.have}</i></div><b>${x.lbl}</b><button class="sh-btn buy" data-tool="${i}">${icon('i-coin')} ${x.p}</button></div>`).join('')
+      g.innerHTML = tools.map((x, i) => `<div class="sh-card tool-card"><div class="sh-ic">${x.ic}<i>${x.have}</i></div><b>${x.lbl}</b><button class="sh-btn buy ${x.p > S.coins ? 'poor' : ''}" data-tool="${i}">${icon('i-coin')} ${x.p}</button>${x.p > S.coins ? `<small class="sh-need">${t('notEnough').replace('{n}', x.p - S.coins)}</small>` : ''}</div>`).join('')
         + (Ads.ready() ? `<div class="sh-card tool-card"><div class="sh-ic">🎬</div><b>+${ECON.adCoins} ${t('coins')}</b><button class="sh-btn buy" data-adcoins="1" ${adLeft() ? '' : 'disabled'}>${adLeft() ? t('watchAd') + ` (${adLeft()})` : t('adLimit')}</button></div>` : '');
       g.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => {
         const x = tools[+b.dataset.tool];
@@ -1530,7 +1534,7 @@
     const kind = shopTab, list = kind === 'trail' ? window.ArrowTrails : window.ArrowSkins.map(n => ({ name: n }));
     g.innerHTML = list.map((it, i) => {
       const own = S.own[kind].includes(i), on = S.eq[kind] === i, p = priceOf(kind, i);
-      const btn = !own && kind === 'trail' && i >= MEDAL_TRAIL0 ? `<button class="sh-btn medal" disabled>🏅 ${t('medalOnly')}</button>` : on ? `<button class="sh-btn on" disabled>${t('equipped')}</button>` : own ? `<button class="sh-btn" data-eq="${i}">${t('equip')}</button>` : `<button class="sh-btn buy ${p > S.coins ? 'poor' : ''}" data-buy="${i}">${icon('i-coin')} ${p}</button>`;
+      const btn = !own && kind === 'trail' && i >= MEDAL_TRAIL0 ? `<button class="sh-btn medal" disabled>🏅 ${t('medalOnly')}</button>` : on ? `<button class="sh-btn on" disabled>${t('equipped')}</button>` : own ? `<button class="sh-btn" data-eq="${i}">${t('equip')}</button>` : `<button class="sh-btn buy ${p > S.coins ? 'poor' : ''}" data-buy="${i}">${icon('i-coin')} ${p}</button>${p > S.coins ? `<small class="sh-need">${t('notEnough').replace('{n}', p - S.coins)}</small>` : ''}`;
       return `<div class="sh-card ${on ? 'on' : ''} ${own ? '' : 'locked'}"><canvas data-i="${i}"></canvas><b>${esc(it.name[S.set.lang])}</b>${btn}</div>`;
     }).join('');
     g.querySelectorAll('[data-eq]').forEach(b => b.addEventListener('click', () => { Sound.click(); S.eq[kind] = +b.dataset.eq; save(); applyStyle(); renderShop(); }));
@@ -1764,15 +1768,15 @@
       const rows = rkCache[tab].rows, u = CU(), uid = u && u.uid;
       const val = r => tab === 'day' ? fmtT(r.t) : r.s.toLocaleString('en');
       const medal = i => i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1;
-      list.innerHTML = rows.length ? rows.map((r, i) => `<div class="rk-row ${r.id === uid ? 'me' : ''} ${i < 3 ? 'top' : ''}" data-rk="${i}"><span class="rk-n">${medal(i)}</span><span class="rk-av">${av(r.a)}</span><b class="rk-name">${esc(r.n)}</b>${rkMedal(r.id === uid ? medalPub() : r)}<span class="rk-v">${val(r)}</span></div>`).join('')
+      list.innerHTML = rows.length ? rows.map((r, i) => `<div class="rk-row ${r.id === uid ? 'me' : ''} ${i < 3 ? 'top' : ''}" data-rk="${i}"><span class="rk-n">${medal(i)}</span><span class="rk-av">${av(r.a)}</span><b class="rk-name" dir="auto">${esc(r.n)}</b>${rkMedal(r.id === uid ? medalPub() : r)}<span class="rk-v">${val(r)}</span></div>`).join('')
         : `<p class="rk-empty">🏆<br>${t('rkEmpty')}</p>`;
       list.querySelectorAll('[data-rk]').forEach(el => el.addEventListener('click', () => { const r = rows[+el.dataset.rk]; Sound.click(); playerCard(r.id === uid ? Object.assign({}, r, medalPub(), { n: myName(), a: S.prof.a }) : r); }));
       const mine = tab === 'all' ? totalScore() : tab === 'week' ? (S.wk && S.wk.id === Cloud.weekId() ? S.wk.s : 0) : (S.rec['d' + today()] || {}).t;
       const inTop = rows.findIndex(r => r.id === uid);
-      if (!mine) { me.innerHTML = `<div class="rk-row me"><span class="rk-n">–</span><span class="rk-av">${av(S.prof.a)}</span><b class="rk-name">${esc(myName())}</b><span class="rk-v small">${tab === 'day' ? t('rkPlayDaily') : t('rkPlay')}</span></div>`; return; }
+      if (!mine) { me.innerHTML = `<div class="rk-row me"><span class="rk-n">–</span><span class="rk-av">${av(S.prof.a)}</span><b class="rk-name" dir="auto">${esc(myName())}</b><span class="rk-v small">${tab === 'day' ? t('rkPlayDaily') : t('rkPlay')}</span></div>`; return; }
       const pos = inTop >= 0 ? inTop + 1 : await Cloud.rank(tab, mine);
       if (tab !== rkTab) return;
-      me.innerHTML = `<div class="rk-row me" data-me="1"><span class="rk-n">${pos}</span><span class="rk-av">${av(S.prof.a)}</span><b class="rk-name">${esc(myName())} <small>(${t('rkYou')})</small></b>${rkMedal(medalPub())}<span class="rk-v">${tab === 'day' ? fmtT(mine) : mine.toLocaleString('en')}</span></div>`;
+      me.innerHTML = `<div class="rk-row me" data-me="1"><span class="rk-n">${pos}</span><span class="rk-av">${av(S.prof.a)}</span><b class="rk-name"><bdi>${esc(myName())}</bdi> <small>(${t('rkYou')})</small></b>${rkMedal(medalPub())}<span class="rk-v">${tab === 'day' ? fmtT(mine) : mine.toLocaleString('en')}</span></div>`;
       me.querySelector('[data-me]').addEventListener('click', () => { Sound.click(); playerCard(Object.assign({ n: myName(), a: S.prof.a, l: S.level }, medalPub())); });
     } catch (e) {
       console.warn('ranks', e.message);
