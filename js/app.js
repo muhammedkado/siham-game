@@ -1291,6 +1291,8 @@
     const x = MEDALS[r.f] && m[MEDALS[r.f].id] ? MEDALS[r.f] : null;
     return `<span class="rk-md" title="${t('medals')}: ${n}" aria-label="${t('medals')}: ${n}">${x ? `<span class="md-disc xs">${medalSvg(x, medTier(x, m[x.id]), false)}</span>` : ''}<i dir="ltr">${n}</i></span>`;
   }
+  /** شارة المرحلة اللي وصلها اللاعب (تختفي إذا الصف قديم وما فيه مرحلة) */
+  function rkLv(l) { l = Math.floor(+l); return l > 0 ? `<span class="rk-lv" title="${t('level')} ${l}"><small>${t('level')}</small> <b dir="ltr">${l}</b></span>` : ''; }
   /** خزانة لاعب من لوحة الصدارة */
   function playerCard(r) {
     const m = (r.m && typeof r.m === 'object') ? r.m : {};
@@ -1593,7 +1595,7 @@
     o.prof = ((b.prof && b.prof.t) || 0) > ((a.prof && a.prof.t) || 0) ? b.prof : a.prof;
     return o;
   }
-  let lastPub = '', pushing = null, mdRulesOk = true;
+  let lastPub = '', pushing = null, mdRulesOk = true, lvRulesOk = true;
   function cloudPush() {
     if (!CU() || navigator.onLine === false) return Promise.resolve();
     if (pushing) return pushing.then(() => cloudPush());
@@ -1608,8 +1610,10 @@
         // الميداليات مع الصف العام؛ إذا القواعد القديمة رفضتها نرسل بدونها (وما نعيد المحاولة بهالجلسة)
         const pubRow = (fn, row) => jobs.push((mdRulesOk ? fn(Object.assign({}, row, md)) : Promise.reject(0)).catch(() => { mdRulesOk = false; return fn(row); }));
         if (sc > 0) pubRow(Cloud.board, Object.assign({ s: sc, l: S.level }, who));
-        if (S.wk && S.wk.id === Cloud.weekId() && S.wk.s > 0) pubRow(Cloud.week, Object.assign({ s: S.wk.s }, who));
-        if (dr && dr.t >= 3000) pubRow(Cloud.day, Object.assign({ t: Math.round(dr.t) }, who));
+        // المرحلة مع صفوف الأسبوع واليوم؛ إذا القواعد رفضت الحقل نرسل بدونه (النتيجة تُنشر دائماً)
+        const lvFn = fn => row => lvRulesOk ? fn(Object.assign({}, row, { l: S.level })).catch(() => fn(row).then(x => { lvRulesOk = false; return x; })) : fn(row);
+        if (S.wk && S.wk.id === Cloud.weekId() && S.wk.s > 0) pubRow(lvFn(Cloud.week), Object.assign({ s: S.wk.s }, who));
+        if (dr && dr.t >= 3000) pubRow(lvFn(Cloud.day), Object.assign({ t: Math.round(dr.t) }, who));
         await Promise.all(jobs);
         lastPub = pub;
         for (const k in rkCache) delete rkCache[k];
@@ -1768,15 +1772,15 @@
       const rows = rkCache[tab].rows, u = CU(), uid = u && u.uid;
       const val = r => tab === 'day' ? fmtT(r.t) : r.s.toLocaleString('en');
       const medal = i => i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1;
-      list.innerHTML = rows.length ? rows.map((r, i) => `<div class="rk-row ${r.id === uid ? 'me' : ''} ${i < 3 ? 'top' : ''}" data-rk="${i}"><span class="rk-n">${medal(i)}</span><span class="rk-av">${av(r.a)}</span><b class="rk-name" dir="auto">${esc(r.n)}</b>${rkMedal(r.id === uid ? medalPub() : r)}<span class="rk-v">${val(r)}</span></div>`).join('')
+      list.innerHTML = rows.length ? rows.map((r, i) => `<div class="rk-row ${r.id === uid ? 'me' : ''} ${i < 3 ? 'top' : ''}" data-rk="${i}"><span class="rk-n">${medal(i)}</span><span class="rk-av">${av(r.a)}</span><span class="rk-who"><b class="rk-name" dir="auto">${esc(r.n)}</b>${rkLv(r.id === uid ? S.level : r.l)}</span>${rkMedal(r.id === uid ? medalPub() : r)}<span class="rk-v">${val(r)}</span></div>`).join('')
         : `<p class="rk-empty">🏆<br>${t('rkEmpty')}</p>`;
       list.querySelectorAll('[data-rk]').forEach(el => el.addEventListener('click', () => { const r = rows[+el.dataset.rk]; Sound.click(); playerCard(r.id === uid ? Object.assign({}, r, medalPub(), { n: myName(), a: S.prof.a }) : r); }));
       const mine = tab === 'all' ? totalScore() : tab === 'week' ? (S.wk && S.wk.id === Cloud.weekId() ? S.wk.s : 0) : (S.rec['d' + today()] || {}).t;
       const inTop = rows.findIndex(r => r.id === uid);
-      if (!mine) { me.innerHTML = `<div class="rk-row me"><span class="rk-n">–</span><span class="rk-av">${av(S.prof.a)}</span><b class="rk-name" dir="auto">${esc(myName())}</b><span class="rk-v small">${tab === 'day' ? t('rkPlayDaily') : t('rkPlay')}</span></div>`; return; }
+      if (!mine) { me.innerHTML = `<div class="rk-row me"><span class="rk-n">–</span><span class="rk-av">${av(S.prof.a)}</span><span class="rk-who"><b class="rk-name" dir="auto">${esc(myName())}</b>${rkLv(S.level)}</span><span class="rk-v small">${tab === 'day' ? t('rkPlayDaily') : t('rkPlay')}</span></div>`; return; }
       const pos = inTop >= 0 ? inTop + 1 : await Cloud.rank(tab, mine);
       if (tab !== rkTab) return;
-      me.innerHTML = `<div class="rk-row me" data-me="1"><span class="rk-n">${pos}</span><span class="rk-av">${av(S.prof.a)}</span><b class="rk-name"><bdi>${esc(myName())}</bdi> <small>(${t('rkYou')})</small></b>${rkMedal(medalPub())}<span class="rk-v">${tab === 'day' ? fmtT(mine) : mine.toLocaleString('en')}</span></div>`;
+      me.innerHTML = `<div class="rk-row me" data-me="1"><span class="rk-n">${pos}</span><span class="rk-av">${av(S.prof.a)}</span><span class="rk-who"><b class="rk-name"><bdi>${esc(myName())}</bdi> <small>(${t('rkYou')})</small></b>${rkLv(S.level)}</span>${rkMedal(medalPub())}<span class="rk-v">${tab === 'day' ? fmtT(mine) : mine.toLocaleString('en')}</span></div>`;
       me.querySelector('[data-me]').addEventListener('click', () => { Sound.click(); playerCard(Object.assign({ n: myName(), a: S.prof.a, l: S.level }, medalPub())); });
     } catch (e) {
       console.warn('ranks', e.message);

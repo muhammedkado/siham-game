@@ -894,3 +894,15 @@ body[data-theme="dark"] .sh-btn.on{color:#4ade80}
 /* v3.15b: حدّ أدنى 13px للنصوص الثانوية المتبقية */
 .ld small,.ac-prof .sub,.ac-del,.win .m-stats>div,.win .mc-rows,.md-rows small,.md-card .num,.md-card small,.md-card .md-cond,#game .bar .nudge{font-size:13px}
 .md-card .md-cond{-webkit-line-clamp:4}
+/* v3.16: المرحلة في صفوف لوحة الصدارة — تحت الاسم حتى ما ينقص عرض الاسم */
+.rk-who{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.rk-who .rk-name{flex:none;max-width:100%}
+.rk-lv{display:inline-flex;align-items:baseline;gap:3px;flex:none;background:var(--cell);border-radius:999px;padding:1px 8px;line-height:1.5;white-space:nowrap}
+.rk-lv small{font-size:13px;font-weight:700;color:var(--sub)}
+.rk-lv b{font-size:13px;font-weight:800;color:var(--ink)}
+.rk-row.top .rk-lv{background:rgba(255,255,255,.6)}
+body[data-theme="dark"] .rk-row.top .rk-lv{background:rgba(255,255,255,.08)}
+.rk-row:has(.rk-lv){padding-block:5px}
+.rk-who .rk-name{line-height:1.3}
+.rk-lv{line-height:1.3;padding:0 7px}
+.rk-who{gap:1px}
