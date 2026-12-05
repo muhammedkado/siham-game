@@ -265,7 +265,7 @@
     // الكلاسيكية + خرائط الترند اللي كشفها اللاعب بالمراحل
     const pics = Gen.journeyPics().concat(trendPics().filter(p => S.pics[p.id]).reverse());
     $('gal-count').textContent = pics.filter(p => S.pics[p.id]).length + '/' + pics.length;
-    g.innerHTML = pics.map(p => `<div class="gal ${S.pics[p.id] ? '' : 'locked'}">${S.pics[p.id] ? '' : `<i class="gal-lock" aria-label="${t('locked')}">${icon('i-lock')}</i>`}<canvas data-p="${p.id}"></canvas><span>${S.pics[p.id] ? esc(p.name[S.set.lang]) : '؟'}</span></div>`).join('');
+    g.innerHTML = pics.map(p => `<div class="gal ${S.pics[p.id] ? '' : 'locked'}">${S.pics[p.id] ? '' : `<i class="gal-lock" aria-label="${t('locked')}">${icon('i-lock')}</i>`}<canvas data-p="${p.id}"></canvas><span>${S.pics[p.id] ? esc(p.name[S.set.lang]) : t('qMark')}</span></div>`).join('');
     requestAnimationFrame(() => g.querySelectorAll('canvas').forEach(c => drawArt(c, c.dataset.p, 24, false, S.pics[c.dataset.p] ? 'full' : 'silhouette', picBoard(c.dataset.p))));
   }
 
@@ -451,7 +451,7 @@
     /** وضع التركيز: الرقعة مكبّرة ← نخبّي التلميح والعدسة والشريط لمساحة لعب أكبر */
     onFocus(on) {
       $('game').classList.toggle('focus', on);
-      if (on && engine.lensArmed) setLensUI(false);
+      // العدسة المفعّلة بتضل مفعّلة وزرها ظاهر (قبل: كانت تنطفي بصمت فاللمسة التالية تخسّر قلب)
     },
     onExit(left, total, info) {
       info = info || {};
@@ -663,7 +663,7 @@
     bh.textContent = zen ? '∞' : S.hints; bh.classList.toggle('zero', !zen && S.hints <= 0);
     bl.textContent = zen ? '∞' : S.lenses; bl.classList.toggle('zero', !zen && S.lenses <= 0);
   }
-  function setLensUI(on) { engine.armLens(on); $('t-lens').classList.toggle('armed', on); }
+  function setLensUI(on) { engine.armLens(on); $('t-lens').classList.toggle('armed', on); $('game').classList.toggle('lens-on', on); }
 
   let coachTimer = 0;
   function coach(txt) { const c = $('coach'); c.textContent = txt; c.classList.remove('hidden'); clearTimeout(coachTimer); coachTimer = setTimeout(hideCoach, 3000); }
@@ -833,7 +833,7 @@
 
   $('t-hint').addEventListener('click', () => {
     if (engine.over || engine.won) return;
-    if (G.mode !== 'zen' && S.hints <= 0) { if (Ads.ready()) offerAd('hint'); else toast(t('noHints')); return; }
+    if (G.mode !== 'zen' && S.hints <= 0) { if (Ads.ready()) offerAd('hint'); else toast(t('noHints').replace('{n}', ECON.freeHintEvery)); return; }
     if (!engine.useHint()) { toast(t('noFree')); return; }
     Sound.hint(); vibrate(10); G.hintsUsed++;
     if (G.mode !== 'zen') { S.hints--; save(); }
@@ -842,7 +842,7 @@
   $('t-lens').addEventListener('click', () => {
     if (engine.over || engine.won) return;
     if (engine.lensArmed) { setLensUI(false); return; }
-    if (G.mode !== 'zen' && S.lenses <= 0) { if (Ads.ready()) offerAd('lens'); else toast(t('noLens')); return; }
+    if (G.mode !== 'zen' && S.lenses <= 0) { if (Ads.ready()) offerAd('lens'); else toast(t('noLens').replace('{n}', ECON.freeLensEvery)); return; }
     setLensUI(true); Sound.click(); toast(t('lensArmed'));
   });
   $('t-fit').addEventListener('click', () => { engine.fit(true); Sound.click(); });
@@ -857,6 +857,8 @@
   const exitTo = () => G.mode === 'pack' || G.mode === 'gift' ? 'pack' : G.mode === 'journey' && prevScreen === 'levels' ? 'levels' : 'home';
   /** الخروج من المرحلة: التقدم محفوظ (زر «متابعة» بالرئيسية)، فما في داعي لنافذة تأكيد */
   function confirmQuit() {
+    // آخر سهم طلع ونافذة الفوز جاية: الخروج هلق كان يضيّع الفوز (والمتابعة ترجع على 97%)
+    if (engine.L && engine.left === 0 && !engine.over && (!engine.won || engine.winT > 0)) return;
     if (!engine.won && !engine.over) runSave();
     show(exitTo());
   }
