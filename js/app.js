@@ -239,6 +239,7 @@
     renderRank(); renderChestBar();
     const run = runLoad();
     $('h-resume').classList.toggle('hidden', !run);
+    $('home').classList.toggle('has-resume', !!run);   // زر «متابعة» بياخد مكان صورة اللوحة القادمة بالشاشات القصيرة
     if (run) { $('h-resume-t').textContent = t('resume') + ' · ' + (run.title || ''); $('h-resume-p').textContent = run.pct + '%'; }
     $('h-daily').innerHTML = S.daily.last === today() ? t('dailyDone') : (S.daily.streak > 0 && S.daily.last === yesterday() ? icon('i-fire') + ' ' + t('streak') + ' ' + S.daily.streak : t('dailyHard').replace('{n}', Gen.dailyIndex(today()) + 1));
   }
@@ -436,6 +437,22 @@
   }
 
   const engine = new Engine($('board'), {
+    /** المساحة المرئية فوق اللوحة (اللوحة بتغطي كل الشاشة): n = عادي بين الشريط والأدوات، f = وقت التكبير */
+    insets() {
+      // offsetTop بدل getBoundingClientRect: ما بيتأثر بحركة الاختفاء (transform) تبع الأدوات وزر التصغير
+      const g = $('game'), H = g.clientHeight; if (H < 50) return null;
+      const q = sel => document.querySelector(sel), hud = q('#game .hud'), stats = q('#game .g-stats');
+      const side = parseFloat(getComputedStyle(g).paddingLeft) || 16;
+      return {
+        n: { t: hud.offsetTop + hud.offsetHeight + 16, b: Math.max(0, H - q('#game .tools').offsetTop), l: side, r: side },
+        f: { t: hud.offsetTop + stats.offsetTop + stats.offsetHeight + 10, b: Math.max(0, H - $('g-unzoom').offsetTop + 8), l: 8, r: 8 },
+      };
+    },
+    /** وضع التركيز: الرقعة مكبّرة ← نخبّي التلميح والعدسة والشريط لمساحة لعب أكبر */
+    onFocus(on) {
+      $('game').classList.toggle('focus', on);
+      if (on && engine.lensArmed) setLensUI(false);
+    },
     onExit(left, total, info) {
       info = info || {};
       const now = performance.now();
@@ -829,6 +846,7 @@
     setLensUI(true); Sound.click(); toast(t('lensArmed'));
   });
   $('t-fit').addEventListener('click', () => { engine.fit(true); Sound.click(); });
+  $('g-unzoom').addEventListener('click', () => { engine.fit(true); Sound.click(); });
   $('g-restart').addEventListener('click', () => { Sound.click(); restart(); });
   $('g-back').addEventListener('click', () => { Sound.click(); confirmQuit(); });
   $('btn-play').addEventListener('click', () => { Sound.unlock(); startLevel(S.level); });

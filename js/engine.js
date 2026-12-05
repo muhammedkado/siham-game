@@ -117,16 +117,33 @@
       this.cw = w; this.ch = h;
       this.c.width = Math.round(w * this.dpr); this.c.height = Math.round(h * this.dpr);
       this.c.style.width = w + 'px'; this.c.style.height = h + 'px';
+      this._measure();
       if (this.L) this.fit(false);
       this.kick();
     }
 
+    // اللوحة (canvas) بتغطي الشاشة كلها، والأزرار فوقها. «الهوامش» هي المساحة يلي تحت الأزرار:
+    // بالوضع العادي الرقعة بتنحط بين الشريط العلوي والأدوات (n)، ولما تكبّر بتاخد الشاشة كلها تقريباً (f)
+    _measure() {
+      const m = this.h.insets ? this.h.insets() : null;
+      if (m && m.n) this._ins = m;
+    }
+    _insetsAt(s) {
+      const z = { t: 0, r: 0, b: 0, l: 0 }, I = this._ins || { n: z, f: z };
+      const k = clamp((s / this.fitS - 1) / 0.25, 0, 1);   // انتقال ناعم بين الوضعين أثناء التكبير
+      return { t: I.n.t + (I.f.t - I.n.t) * k, r: I.n.r + (I.f.r - I.n.r) * k, b: I.n.b + (I.f.b - I.n.b) * k, l: I.n.l + (I.f.l - I.n.l) * k };
+    }
+    /** مركز المساحة المرئية عند تكبير s (لتوسيط سهم بالكاميرا) */
+    _center(s) { const I = this._insetsAt(s); return [I.l + (this.cw - I.l - I.r) / 2, I.t + (this.ch - I.t - I.b) / 2]; }
+
     fit(animated) {
       if (!this.L) return;
-      const pad = 14;
-      const s = Math.min((this.cw - pad * 2) / this.W, (this.ch - pad * 2) / this.H);
+      this._measure();
+      const pad = 14, I = (this._ins || { n: { t: 0, r: 0, b: 0, l: 0 } }).n;
+      const aw = Math.max(40, this.cw - I.l - I.r), ah = Math.max(40, this.ch - I.t - I.b);
+      const s = Math.min((aw - pad * 2) / this.W, (ah - pad * 2) / this.H);
       this.fitS = s;
-      const target = { s, ox: (this.cw - this.W * s) / 2, oy: (this.ch - this.H * s) / 2 };
+      const target = { s, ox: I.l + (aw - this.W * s) / 2, oy: I.t + (ah - this.H * s) / 2 };
       if (animated) this._animView(target); else { this.view = target; this.kick(); }
     }
     get zoomed() { return this.view.s > this.fitS * 1.03; }
@@ -139,9 +156,11 @@
     }
 
     _clampView(v) {
-      const bw = this.W * v.s, bh = this.H * v.s;
-      if (bw <= this.cw) v.ox = (this.cw - bw) / 2; else v.ox = clamp(v.ox, this.cw - bw - 20, 20);
-      if (bh <= this.ch) v.oy = (this.ch - bh) / 2; else v.oy = clamp(v.oy, this.ch - bh - 20, 20);
+      const bw = this.W * v.s, bh = this.H * v.s, I = this._insetsAt(v.s);
+      const aw = this.cw - I.l - I.r, ah = this.ch - I.t - I.b;
+      // حافة الرقعة بتقدر توصل لحد المساحة المرئية بس (ما بتنقطع تحت الأزرار ولا بتضيع برا الشاشة)
+      if (bw <= aw) v.ox = I.l + (aw - bw) / 2; else v.ox = clamp(v.ox, this.cw - I.r - bw, I.l);
+      if (bh <= ah) v.oy = I.t + (ah - bh) / 2; else v.oy = clamp(v.oy, this.ch - I.b - bh, I.t);
       return v;
     }
 
@@ -352,7 +371,8 @@
       if (!a || !a.alive) return;
       const p = a.pts[(a.pts.length - 1) >> 1];
       const s = this.fitS >= 20 ? this.view.s : Math.max(this.view.s, 30);
-      if (s > this.fitS * 1.03) this._animView(this._clampView({ s, ox: this.cw / 2 - p[0] * s, oy: this.ch / 2 - p[1] * s }));
+      const [cx, cy] = this._center(s);
+      if (s > this.fitS * 1.03) this._animView(this._clampView({ s, ox: cx - p[0] * s, oy: cy - p[1] * s }));
       this._ring(p[0], p[1], 10, 70, 0.7, '#ff4d67', 4, 0.9);
     }
 
@@ -401,8 +421,8 @@
       // إذا كانت الرقعة مكبّرة ننقل الكاميرا للسهم
       if (this.zoomed) {
         const p = best.pts[best.pts.length - 1];
-        const v = this.view;
-        this._animView(this._clampView({ s: v.s, ox: this.cw / 2 - p[0] * v.s, oy: this.ch / 2 - p[1] * v.s }));
+        const v = this.view, [cx, cy] = this._center(v.s);
+        this._animView(this._clampView({ s: v.s, ox: cx - p[0] * v.s, oy: cy - p[1] * v.s }));
       }
       this.kick();
       return true;
@@ -419,6 +439,11 @@
       this.last = t;
       const busy = this._step(dt);
       this._draw();
+      // وضع التركيز: لما الرقعة مكبّرة اللعبة بتخبّي الأدوات (مع فرق صغير بين الدخول والخروج لحتى ما ترجف)
+      if (this.L) {
+        const r = this.view.s / this.fitS, f = this._focus ? r > 1.03 : r > 1.08;
+        if (f !== !!this._focus) { this._focus = f; if (this.h.onFocus) this.h.onFocus(f); }
+      }
       if (busy) this.kick(); else this.last = 0;
     }
 

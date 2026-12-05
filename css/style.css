@@ -906,3 +906,22 @@ body[data-theme="dark"] .rk-row.top .rk-lv{background:rgba(255,255,255,.08)}
 .rk-who .rk-name{line-height:1.3}
 .rk-lv{line-height:1.3;padding:0 7px}
 .rk-who{gap:1px}
+
+/* زر «متابعة» ظاهر: بالشاشات القصيرة منخبّي صورة اللوحة القادمة لحتى ما يركب شريط الصندوق فوق الزر */
+@media (max-height:770px){
+  #home.has-resume .mystery canvas,#home.has-resume .mystery-label{display:none}
+  #home.has-resume .mystery{flex:1 1 auto;min-height:0;padding-bottom:10px}
+}
+
+/* ——— الرقعة على كامل الشاشة: الأزرار فوقها، فلما تكبّر ما بتنقص عند حافة وهمية ——— */
+#game .board-wrap{position:absolute;inset:0;margin:0;z-index:0}
+#game>.bar,#game>.hud,#game>.tools{position:relative;z-index:2;pointer-events:none}
+#game>.tools{margin-top:auto}
+#game>.bar>*,#game .g-stats>*,#game .tool,#game .hud .coach{pointer-events:auto}
+/* وضع التركيز (الرقعة مكبّرة): التلميح والعدسة وباقي الشريط بيختفوا، وبيضل الرجوع والقلوب وزر صغير للتصغير */
+#game .tools,#game .progress,#g-title,#g-restart,#g-diff,#g-left-chip,#game .hud .coach,#game .bar .nudge,#game .hearts{transition:opacity .25s ease,transform .25s ease,box-shadow .25s ease,background .25s ease}
+#game.focus .tools{opacity:0;transform:translateY(28px)}
+#game.focus .tools .tool,#game.focus .progress,#game.focus #g-title,#game.focus #g-restart,#game.focus #g-diff:not(.bomb),#game.focus #g-left-chip,#game.focus .hud .coach,#game.focus .bar .nudge{opacity:0;pointer-events:none}
+#game.focus .hearts{background:var(--glass);border-radius:999px;box-shadow:0 0 0 6px var(--glass),var(--shadow)}
+.g-unzoom{position:absolute;z-index:3;inset-inline-end:16px;bottom:calc(16px + env(safe-area-inset-bottom));opacity:0;transform:scale(.6);pointer-events:none;transition:opacity .25s ease,transform .25s ease}
+#game.focus .g-unzoom{opacity:1;transform:none;pointer-events:auto}
