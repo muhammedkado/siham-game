@@ -360,7 +360,7 @@
   $('set-safe').addEventListener('change', e => { S.set.safe = e.target.checked; save(); engine.safeTap = S.set.safe; });
   $('set-reset').addEventListener('click', () => {
     modal(`<h3>⚠️</h3><p>${t('resetConfirm')}</p><div class="m-actions"><button class="btn" data-a="yes" style="color:var(--danger)">${t('yes')}</button><button class="btn primary" data-a="no">${t('no')}</button></div>`, {
-      yes: () => { const set = S.set, gf = S.gifts, pf = S.prof; S = fresh(); S.set = set; S.gifts = gf; S.prof = pf; runClear(); save(); applyStyle(); closeModal(); show('home'); },
+      yes: () => { const set = S.set, gf = S.gifts, pf = S.prof; S = fresh(); S.set = set; S.gifts = gf; S.prof = pf; runClear('*'); save(); applyStyle(); closeModal(); show('home'); },
       no: closeModal,
     });
   });
@@ -385,16 +385,41 @@
   const hotOf = n => (n >= 12 ? 3 : n >= 8 ? 2 : n >= 5 ? 1 : 0);
 
   // ——— حفظ المرحلة الجارية: اللاعب بيطلع (أو النظام بيسكّر التطبيق) وبيرجع بيكمّل من نفس المكان ———
-  const RUN_KEY = 'siham.run';
-  const runSig = lv => { let h = (lv.W * 131 + lv.H) | 0; for (const a of lv.arrows) h = (Math.imul(h, 31) + a.cells[0] * 7 + a.cells.length * 3 + a.dir + (a.kind ? 11 : 0)) | 0; return lv.arrows.length + ':' + (h >>> 0).toString(36); };
-  function runClear() { try { localStorage.removeItem(RUN_KEY); } catch (e) { /* ignore */ } }
-  function runLoad() {
+  // كل لعبة إلها خانة حفظ لحالها (مرحلة الرحلة، تحدي اليوم، كل لوحة بالحزم…): بدء لعبة تانية أو الفوز فيها ما بيمسح تقدّم غيرها.
+  // زر «متابعة» بالرئيسية بيكمّل آخر لعبة انلعبت
+  const RUN_KEY = 'siham.runs', RUN_OLD = 'siham.run', RUN_MAX = 6;
+  const runKey = r => r.mode + ':' + (r.mode === 'journey' ? r.n : r.mode === 'pack' ? r.pk : r.mode === 'gift' ? r.gift : r.mode === 'daily' ? r.day : '');
+  const curRunKey = () => runKey({ mode: G.mode, n: G.n, pk: G.mode === 'pack' && Gen.packPics()[G.pk] ? Gen.packPics()[G.pk].id : null, gift: G.mode === 'gift' && G.gift ? G.gift.id : null, day: today() });
+  /** الخانات الصالحة بس: تحدي يوم فات، أو لوحة/هدية انحذفت من اللعبة، بتنشال (وإلا «متابعة» بيعلق عليها) */
+  function runsAll() {
+    let all = {};
     try {
-      const r = JSON.parse(localStorage.getItem(RUN_KEY) || 'null');
-      if (!r || r.v !== 1 || !r.st) return null;
-      if (r.mode === 'daily' && r.day !== today()) { runClear(); return null; }
-      return r;
-    } catch (e) { return null; }
+      all = JSON.parse(localStorage.getItem(RUN_KEY) || '{}') || {};
+      const old = JSON.parse(localStorage.getItem(RUN_OLD) || 'null');   // الخانة الوحيدة القديمة (قبل 3.14.5)
+      if (old && old.v === 1) { old.at = old.at || 1; all[runKey(old)] = old; localStorage.removeItem(RUN_OLD); localStorage.setItem(RUN_KEY, JSON.stringify(all)); }
+    } catch (e) { return {}; }
+    let dirty = false;
+    for (const k of Object.keys(all)) {
+      const r = all[k];
+      const ok = r && r.v === 1 && r.st && (r.mode !== 'daily' || r.day === today())
+        && (r.mode !== 'pack' || Gen.packPics().some(p => p.id === r.pk)) && (r.mode !== 'gift' || gifts().some(g => g.id === r.gift));
+      if (!ok) { delete all[k]; dirty = true; }
+    }
+    if (dirty) runsPut(all);
+    return all;
+  }
+  function runsPut(all) { try { localStorage.setItem(RUN_KEY, JSON.stringify(all)); } catch (e) { /* ignore */ } }
+  const runSig = lv => { let h = (lv.W * 131 + lv.H) | 0; for (const a of lv.arrows) h = (Math.imul(h, 31) + a.cells[0] * 7 + a.cells.length * 3 + a.dir + (a.kind ? 11 : 0)) | 0; return lv.arrows.length + ':' + (h >>> 0).toString(36); };
+  /** key: بدونه = خانة اللعبة الحالية، '*' = كل الخانات (مسح التقدّم/تبديل الحساب) */
+  function runClear(key) {
+    if (key === '*') { try { localStorage.removeItem(RUN_KEY); localStorage.removeItem(RUN_OLD); } catch (e) { /* ignore */ } return; }
+    const all = runsAll(); delete all[key || curRunKey()]; runsPut(all);
+  }
+  /** آخر لعبة انلعبت (لزر «متابعة») */
+  function runLoad() {
+    let best = null;
+    for (const r of Object.values(runsAll())) if (!best || (r.at || 0) > (best.at || 0)) best = r;
+    return best;
   }
   function runSave() {
     if (!engine.L || engine.L !== G.level || engine.won || engine.left === engine.total || engine.left === 0) return;
@@ -403,11 +428,14 @@
       day: G.mode === 'daily' ? today() : null, seed: G.level.spec.seed, sig: runSig(G.level), st: engine.snapshot(),
       ms: Math.max(0, (G.hidAt || Date.now()) - G.t0), used: G.usedChance ? 1 : 0, adH: G.adHearts || 0, coinH: G.coinHearts || 0,
       best: G.best, streak: G.streak, hints: G.hintsUsed, lens: G.lensUsed, misses: G.misses, bombs: G.bombsOut, zap: G.zapBest,
-      title: $('g-title').textContent, pct: Math.round(100 * (1 - engine.left / engine.total)),
+      title: $('g-title').textContent, pct: Math.round(100 * (1 - engine.left / engine.total)), at: Date.now(),
     };
-    try { localStorage.setItem(RUN_KEY, JSON.stringify(r)); } catch (e) { /* ignore */ }
+    const all = runsAll(); all[runKey(r)] = r;
+    const keys = Object.keys(all).sort((a, b) => (all[b].at || 0) - (all[a].at || 0));
+    keys.slice(RUN_MAX).forEach(k => delete all[k]);
+    runsPut(all);
   }
-  const runFor = (mode, key) => { const r = runLoad(); return r && r.mode === mode && (mode === 'journey' ? r.n === key : mode === 'pack' ? r.pk === key : mode === 'gift' ? r.gift === key : true) ? r : null; };
+  const runFor = (mode, key) => runsAll()[runKey({ mode, n: key, pk: key, gift: key, day: today() })] || null;
   function resumeRun() {
     const r = runLoad();
     if (!r) { renderHome(); return; }
@@ -562,7 +590,7 @@
   }
   /** run: جولة محفوظة لنفس المرحلة (نتأكد إن الرقعة نفسها قبل ما نكمّلها) */
   function launch(level, hearts, zen, run) {
-    if (run && run.sig !== runSig(level)) { run = null; runClear(); }
+    if (run && run.sig !== runSig(level)) { runClear(runKey(run)); run = null; }
     G.level = level; G.usedChance = false; G.combo = 0;
     G.streak = 0; G.best = 0; G.miss = 0; G.nudge = 0; G.calmShown = false; G.adHearts = 0; G.coinHearts = 0; G.bonus = 0;
     G.t0 = Date.now(); G.hidAt = 0; G.hintsUsed = 0; G.lensUsed = 0; G.misses = 0;
@@ -934,7 +962,7 @@
     const mmss = x => { const v = Math.round(x / 1000); return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); };
     const recB = on => on ? ` <i class="st-rec">${t('newRecord')}</i>` : '';
     const statsHtml = `<div class="m-stats">
-        ${G.diff ? `<div><span>${t('stDiff')}</span><b>${t(G.diff)}</b></div>` : ''}
+        ${G.diff ? `<div><span>${t('stDiff')}</span><b>${esc(G.diffLabel || t(G.diff))}</b></div>` : ''}
         <div><span>${t('stTime')}</span><b>${recB(newTime)}${mmss(ms)}</b></div>
         ${G.mode === 'zen' ? '' : `<div><span>${t('stScore')}</span><b>${recB(newScore)}<em id="m-score">0</em></b></div>`}
         <div><span>${t('stToday')}</span><b>${S.today.n}</b></div>
@@ -1700,7 +1728,7 @@
         no: () => accountModal(),
         yes: async () => {
           await cloudPush();
-          const set = S.set, gf = S.gifts; S = fresh(); S.set = set; S.gifts = gf; S.prof.a = Math.floor(Math.random() * 24); runClear();
+          const set = S.set, gf = S.gifts; S = fresh(); S.set = set; S.gifts = gf; S.prof.a = Math.floor(Math.random() * 24); runClear('*');
           cloudUid = null; lastPub = '';
           try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
           await Cloud.signOut().catch(() => {});
@@ -1722,7 +1750,7 @@
             run(async () => {
               await Cloud.reauth(pw);
               await Cloud.deleteAccount();
-              const set = S.set, gf = S.gifts; S = fresh(); S.set = set; S.gifts = gf; S.prof.a = Math.floor(Math.random() * 24); runClear();
+              const set = S.set, gf = S.gifts; S = fresh(); S.set = set; S.gifts = gf; S.prof.a = Math.floor(Math.random() * 24); runClear('*');
               cloudUid = null; lastPub = '';
               try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
               await Cloud.signOut().catch(() => {});
