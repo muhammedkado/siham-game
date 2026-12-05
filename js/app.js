@@ -265,7 +265,7 @@
     // الكلاسيكية + خرائط الترند اللي كشفها اللاعب بالمراحل
     const pics = Gen.journeyPics().concat(trendPics().filter(p => S.pics[p.id]).reverse());
     $('gal-count').textContent = pics.filter(p => S.pics[p.id]).length + '/' + pics.length;
-    g.innerHTML = pics.map(p => `<div class="gal ${S.pics[p.id] ? '' : 'locked'}">${S.pics[p.id] ? '' : `<i class="gal-lock" aria-label="${t('locked')}">${icon('i-lock')}</i>`}<canvas data-p="${p.id}"></canvas><span>${S.pics[p.id] ? p.name[S.set.lang] : '؟'}</span></div>`).join('');
+    g.innerHTML = pics.map(p => `<div class="gal ${S.pics[p.id] ? '' : 'locked'}">${S.pics[p.id] ? '' : `<i class="gal-lock" aria-label="${t('locked')}">${icon('i-lock')}</i>`}<canvas data-p="${p.id}"></canvas><span>${S.pics[p.id] ? esc(p.name[S.set.lang]) : '؟'}</span></div>`).join('');
     requestAnimationFrame(() => g.querySelectorAll('canvas').forEach(c => drawArt(c, c.dataset.p, 24, false, S.pics[c.dataset.p] ? 'full' : 'silhouette', picBoard(c.dataset.p))));
   }
 
@@ -1266,7 +1266,7 @@
   function medalSvg(m, tier, locked, o) {
     o = o || {};
     const unknown = !o.g && m.secret && locked;
-    const metal = locked ? 0 : tier;
+    const metal = locked ? 0 : Math.max(0, Math.min(5, Math.floor(+tier) || 0));   // رقم فقط: يدخل في HTML
     let col = o.col || (unknown ? '#454a66' : MD_COL[m.id] || '#666');
     if (locked && !unknown) col = mixHex(col, '#b9bdcc', 0.55);
     const g = o.g || (unknown ? 'q' : m.id);
@@ -1308,6 +1308,14 @@
     const n = Object.keys(m).filter(k => MEDALS.some(x => x.id === k)).length; if (!n) return '';
     const x = MEDALS[r.f] && m[MEDALS[r.f].id] ? MEDALS[r.f] : null;
     return `<span class="rk-md" title="${t('medals')}: ${n}" aria-label="${t('medals')}: ${n}">${x ? `<span class="md-disc xs">${medalSvg(x, medTier(x, m[x.id]), false)}</span>` : ''}<i dir="ltr">${n}</i></span>`;
+  }
+  /** صف لوحة الصدارة يكتبه لاعب آخر: نقبل فقط الأنواع المتوقعة قبل العرض (الأرقام أرقام، الميداليات المعروفة فقط) */
+  const rowInt = (v, lo, hi) => { v = Math.floor(+v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : lo; };
+  function cleanRow(r) {
+    const o = { id: String(r.id), n: String(r.n == null ? '' : r.n).slice(0, 16) };
+    for (const [k, lo, hi] of [['a', 0, 999], ['s', 0, 5e7], ['t', 0, 864e5], ['l', 0, 1e5], ['f', -1, MEDALS.length - 1]]) if (r[k] != null) o[k] = rowInt(r[k], lo, hi);
+    if (r.m && typeof r.m === 'object') { o.m = {}; MEDALS.forEach(x => { const v = rowInt(r.m[x.id], 0, 5); if (v) o.m[x.id] = v; }); }
+    return o;
   }
   /** شارة المرحلة اللي وصلها اللاعب (تختفي إذا الصف قديم وما فيه مرحلة) */
   function rkLv(l) { l = Math.floor(+l); return l > 0 ? `<span class="rk-lv" title="${t('level')} ${l}"><small>${t('level')}</small> <b dir="ltr">${l}</b></span>` : ''; }
@@ -1784,7 +1792,7 @@
     try {
       if (!c || force || Date.now() - c.at > 30000) {
         await cloudPush();
-        rkCache[tab] = { at: Date.now(), rows: await Cloud.top(tab, 50) };
+        rkCache[tab] = { at: Date.now(), rows: (await Cloud.top(tab, 50)).map(cleanRow) };
       }
       if (tab !== rkTab || current !== 'ranks') return;
       const rows = rkCache[tab].rows, u = CU(), uid = u && u.uid;
