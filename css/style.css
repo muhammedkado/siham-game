@@ -917,7 +917,7 @@ body[data-theme="dark"] .rk-row.top .rk-lv{background:rgba(255,255,255,.08)}
 #game .board-wrap{position:absolute;inset:0;margin:0;z-index:0}
 #game>.bar,#game>.hud,#game>.tools{position:relative;z-index:2;pointer-events:none}
 #game>.tools{margin-top:auto}
-#game>.bar>*,#game .g-stats>*,#game .tool,#game .hud .coach{pointer-events:auto}
+#game>.bar>*,#game .g-stats>*,#game .tool{pointer-events:auto}
 /* وضع التركيز (الرقعة مكبّرة): التلميح والعدسة وباقي الشريط بيختفوا، وبيضل الرجوع والقلوب وزر صغير للتصغير */
 #game .tools,#game .progress,#g-title,#g-restart,#g-diff,#g-left-chip,#game .hud .coach,#game .bar .nudge,#game .hearts{transition:opacity .25s ease,transform .25s ease,box-shadow .25s ease,background .25s ease}
 #game.focus .tools{opacity:0;transform:translateY(28px)}
@@ -925,3 +925,6 @@ body[data-theme="dark"] .rk-row.top .rk-lv{background:rgba(255,255,255,.08)}
 #game.focus .hearts{background:var(--glass);border-radius:999px;box-shadow:0 0 0 6px var(--glass),var(--shadow)}
 .g-unzoom{position:absolute;z-index:3;inset-inline-end:16px;bottom:calc(16px + env(safe-area-inset-bottom));opacity:0;transform:scale(.6);pointer-events:none;transition:opacity .25s ease,transform .25s ease}
 #game.focus .g-unzoom{opacity:1;transform:none;pointer-events:auto}
+/* العدسة مفعّلة والرقعة مكبّرة: زر العدسة بيضل ظاهر (بتقدر تلغيها)، وباقي الأدوات مخفية */
+#game.focus.lens-on .tools{opacity:1;transform:none}
+#game.focus.lens-on #t-lens{opacity:1;pointer-events:auto}
