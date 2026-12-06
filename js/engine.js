@@ -36,6 +36,7 @@
       this.last = 0;
       this.pointers = new Map();
       this.gesture = null;
+      this.coverFx = 1;   // غطاء الرقعة: 1 = بلاط هادئ + كشف بمسحة وحافة ضوء، 0 = الغطاء السادة القديم
       this.theme = { bg: '#fff', cell: '#eef1f8', ink: '#1f2544', accent: '#3b82f6', danger: '#ef4444', ok: '#10b981' };
       this.L = null;
       this._bind();
@@ -82,15 +83,19 @@
       // الخانات اليتيمة (بدون أسهم) بالوضع العادي: كل وحدة "تابعة" لأقرب سهم وتنكشف لما يطلع،
       // أو لما يمرّ رأس سهم فوقها وهو طالع
       this.orphan = new Uint8Array(W * H);
+      // كشف الغطاء: اتجاه الكشف لكل خانة (0 = بلا اتجاه: كشف الفوز القديم)، واتجاه/بُعد الخانات اليتيمة عن سهمها
+      this.rdir = new Uint8Array(W * H); this.odir = new Uint8Array(W * H); this.odep = new Uint8Array(W * H);
       this.orphOf = this.arrows.map(() => []);
       if (!this.art || level.gem) {
         const near = new Int32Array(W * H).fill(-1), q = [];
         for (let i = 0; i < W * H; i++) if (this.occ[i] >= 0) { near[i] = this.occ[i]; q.push(i); }
         for (let h = 0; h < q.length; h++) {
           const c = q[h], x = c % W, y = (c / W) | 0;
-          for (const [dx, dy] of DIRS) {
-            const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-            const n = ny * W + nx; if (near[n] < 0) { near[n] = near[c]; q.push(n); }
+          for (let k = 0; k < 4; k++) {
+            const nx = x + DIRS[k][0], ny = y + DIRS[k][1]; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+            const n = ny * W + nx;
+            // للرسم بس: من وين إجت الخانة اليتيمة (اتجاه + بُعد) لحتى تنكشف من جهة سهمها وبالترتيب
+            if (near[n] < 0) { near[n] = near[c]; q.push(n); this.odir[n] = k + 1; this.odep[n] = Math.min(9, this.odep[c] + 1); }
           }
         }
         for (let i = 0; i < W * H; i++) if (level.mask[i] && this.occ[i] < 0) {
@@ -478,19 +483,26 @@
           an.u = u;
           while (an.revealed <= an.n && u > an.revealed + 0.35) {
             this.target[an.a.cells[an.revealed]] = 1;
+            // اتجاه الكشف = اتجاه مسار السهم عند هالخانة (الذيل بيلفّ مع الزوايا)
+            const c0 = an.a.cells[an.revealed], c1 = an.a.cells[an.revealed + 1], dd = c1 - c0;
+            this.rdir[c0] = (c1 == null ? an.a.dir : dd === 1 ? 0 : dd === this.W ? 1 : dd === -1 ? 2 : 3) + 1;
             an.revealed++;
           }
-          if (p >= 1) for (const c of an.a.cells) this.target[c] = 1;
+          if (p >= 1) for (const c of an.a.cells) { this.target[c] = 1; if (!this.rdir[c]) this.rdir[c] = an.a.dir + 1; }
           // رأس السهم يمسح الخانات اليتيمة اللي يمرّ فوقها
           if (an.pk == null) an.pk = 1;
           while (an.pk < 1e4 && u > an.pk - 0.3) {
             const hc = an.a.cells[an.a.cells.length - 1], [dx, dy] = DIRS[an.a.dir];
             const x = hc % this.W + dx * an.pk, y = ((hc / this.W) | 0) + dy * an.pk;
             if (x < 0 || y < 0 || x >= this.W || y >= this.H) { an.pk = 1e4; break; }
-            if (this.orphan[y * this.W + x]) this.target[y * this.W + x] = 1;
+            if (this.orphan[y * this.W + x]) { this.target[y * this.W + x] = 1; if (!this.rdir[y * this.W + x]) this.rdir[y * this.W + x] = an.a.dir + 1; }
             an.pk++;
           }
-          if (p >= 1) for (const c of this.orphOf[an.a.id] || []) this.target[c] = 1;
+          if (p >= 1) for (const c of this.orphOf[an.a.id] || []) {
+            this.target[c] = 1;
+            // اليتيمة بتنكشف من جهة سهمها، الأقرب فالأبعد (تأخير بصري صغير، الهدف نفسه ما تغيّر)
+            if (!this.rdir[c] && this.reveal[c] <= 0) { this.rdir[c] = this.odir[c] || an.a.dir + 1; if (!RM && this.coverFx && !this.L.gem && !this.art) this.reveal[c] = -0.18 * Math.min(5, this.odep[c] || 1); }
+          }
           if (!an.burst && u >= an.edgeU) {
             an.burst = true;
             const [dx, dy] = DIRS[an.a.dir], hp = an.a.pts[an.a.pts.length - 1];
@@ -610,7 +622,8 @@
       ctx.fill(this.maskPath);
       ctx.restore();
       // أرضية الرقعة
-      ctx.fillStyle = th.cell;
+      const cov = this.coverFx && !L.gem && !this.art;
+      ctx.fillStyle = (cov && this._coverPat(v.s)) || th.cell;   // بلاط الغطاء: نقش جاهز مرسوم مرة وحدة، تعبئة وحدة للرقعة كلها
       ctx.fill(this.maskPath);
       // اللوحة: طيف خفيف تحت الأسهم + الخانات المكشوفة بألوانها الكاملة
       const ghost = L.gem ? 0.2 : this.art ? 0.3 : th.ghost == null ? 0.13 : th.ghost;
@@ -625,6 +638,8 @@
           ctx.fillRect(x - 0.01, y - 0.01, 1.02, 1.02);   // بكسل متصل بدون فراغات
         } else if (this.reveal[i] <= ghost) {
           ctx.fillRect(x, y, 1, 1);                         // الطيف الخفيف
+        } else if (cov && this.rdir[i]) {
+          this._lift(x, y, this.reveal[i], this.rdir[i] - 1, L.color[i], ghost, fade);
         } else {
           const e = easeOut((r - FADE) / (1 - FADE));
           const sz = 0.6 + 0.42 * e, off = (1 - sz) / 2;
@@ -786,6 +801,47 @@
     /** حلقة تتوسع (أنصاف الأقطار والسماكة بالبكسل) */
     _ring(x, y, r0, r1, dur, col, w, a) { this.rings.push({ x, y, r0, r1, dur, col, w, a, t: 0 }); this.kick(); }
 
+    /** بلاط الغطاء: مربع واحد مرسوم مسبقاً (وجه بلون الرقعة، لمعة فوق، ظل تحت، فاصل خفيف) بيتكرر كنقش.
+     *  بيتجدد بس لما يتغيّر الحجم (درجات) أو الثيم. تحت ~12px للخانة: لون سادة متل قبل */
+    _coverPat(s) {
+      const N0 = s * (this.dpr || 1);
+      if (N0 < 12) return null;
+      const N = N0 < 20 ? 16 : N0 < 28 ? 24 : N0 < 40 ? 32 : N0 < 56 ? 48 : N0 < 80 ? 64 : N0 < 112 ? 96 : 128;
+      const c = this.theme.cell, k = this._cov;
+      if (k && k.N === N && k.c === c) return k.pat;
+      const cv = document.createElement('canvas'); cv.width = cv.height = N;
+      const g = cv.getContext('2d'), dark = darkOf(c);
+      const ins = Math.max(1, N * 0.05), w = N - 2 * ins, r = N * 0.17;
+      g.fillStyle = c; g.fillRect(0, 0, N, N);
+      g.fillStyle = dark ? 'rgba(0,0,0,.2)' : 'rgba(60,50,90,.045)'; g.fillRect(0, 0, N, N);   // الفاصل
+      roundRect(g, ins, ins + N * 0.035, w, w - N * 0.01, r); g.fillStyle = dark ? 'rgba(0,0,0,.28)' : 'rgba(40,40,80,.07)'; g.fill();   // ظل تحت
+      roundRect(g, ins, ins - N * 0.015, w, w, r); g.fillStyle = dark ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.75)'; g.fill();   // لمعة فوق
+      roundRect(g, ins, ins + N * 0.01, w, w - N * 0.02, r); g.fillStyle = c; g.fill();   // الوجه
+      const pat = this.ctx.createPattern(cv, 'repeat');
+      if (pat && pat.setTransform) pat.setTransform(new DOMMatrix([1 / N, 0, 0, 1 / N, 0, 0]));
+      this._cov = { N, c, pat };
+      return pat;
+    }
+    /** خانة عم تنكشف ورا السهم: الصورة بتنمسح من جهة الذيل باتجاه السهم، وحافة الغطاء الفاتحة بتمشي قدّامها.
+     *  تقليل الحركة: تلاشي عادي للخانة كلها */
+    _lift(x, y, p, d, col, ghost, fade) {
+      const ctx = this.ctx;
+      if (RM) { ctx.globalAlpha = clamp(p, 0, 1) * fade; ctx.fillStyle = col; ctx.fillRect(x - 0.01, y - 0.01, 1.02, 1.02); return; }
+      ctx.globalAlpha = ghost * fade; ctx.fillRect(x, y, 1, 1);   // الطيف تحت الجزء اللي لسا مغطّى
+      const e = easeInOut(clamp(p, 0, 1)), hz = d === 0 || d === 2;
+      // f = موضع الحافة داخل الخانة (من 0 لـ 1) باتجاه الحركة
+      const f0 = d === 0 || d === 1 ? e : 1 - e, sgn = d === 0 || d === 1 ? 1 : -1;
+      ctx.globalAlpha = fade;
+      if (hz) ctx.fillRect(d === 0 ? x - 0.01 : x + f0, y - 0.01, e + 0.01, 1.02);
+      else ctx.fillRect(x - 0.01, d === 1 ? y - 0.01 : y + f0, 1.02, e + 0.01);
+      const th = this.theme, q = 1 - e, bw = 0.13;
+      if (!this._dk || this._dk[0] !== th.cell) this._dk = [th.cell, darkOf(th.cell)];   // مرة لكل ثيم، مش لكل خانة
+      const dark = this._dk[1];
+      // حافة ضوء رفيعة بتمشي مع الذيل
+      ctx.globalAlpha = fade * (dark ? 0.5 : 0.75) * Math.min(1, q * 2.5);
+      ctx.fillStyle = dark ? lightOf(lightOf(th.cell)) : '#ffffff';
+      if (hz) ctx.fillRect(sgn > 0 ? x + f0 : x + f0 - bw, y, bw, 1); else ctx.fillRect(x, sgn > 0 ? y + f0 : y + f0 - bw, 1, bw);
+    }
     /** شرارات عند خروج السهم من حافة الرقعة، بألوان الخانات التي كشفها */
     _sparks(x, y, dir, cols, n) {
       const s = this.view.s, [dx, dy] = DIRS[dir];
