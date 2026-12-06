@@ -955,7 +955,7 @@
         if (x < -30 || y < -30 || x > this.cw + 30 || y > this.ch + 30) continue;
         if (a.kind === 'gift') { // علبة هدية صغيرة بشريطة وفيونكة على ذيل السهم
           // علبة ذهبية بشريطة حمرا: شكل + لون، بتنلقى حتى عالرقع الصعبة ولعيون عمى الألوان. بتتمايل 2° بس
-          const r = clamp(v.s * 0.46, 9, 14), rot = RM ? 0 : Math.sin(this.time * Math.PI + a.id) * 0.035;
+          const r = clamp(v.s * 0.46, 9, 14), rot = 0;   // بلا تمايل: الرقعة ما بتنرسم كل إطار، فكان التمايل يتقطّع
           ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
           ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, r * 0.95, r * 0.85, r * 0.22, 0, 0, 7); ctx.fill();
           ctx.fillStyle = '#F2B705'; ctx.strokeStyle = '#8A5A00'; ctx.lineWidth = 1.5;
@@ -1546,7 +1546,7 @@
     const s = Math.min(w / 4.4, h / 3.4);
     ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (w - 4.4 * s) / 2 + dpr * s * 0.2, dpr * (h - 3.4 * s) / 2 + dpr * s * 0.2);
     const f = Object.create(Engine.prototype);
-    f.ctx = ctx; f.time = time || 0; f.theme = { ink: '#1f2544' };
+    f.ctx = ctx; f.time = time || 0; f.theme = { ink: '#1f2544', cell: document.body.dataset.theme === 'dark' ? '#20253d' : '#eef1f8' };   // الغامق: سلك «أضواء الزينة» فاتح بالمعاينة كمان
     if (kind === 'trail') {
       f.trail = idx;
       const lw = 0.2;

@@ -498,7 +498,7 @@
       if (info.gift && !(S.nyG || []).includes(gsig)) { // سهم الهدية (ثيم رأس السنة): عملات فورية، مرة وحدة لكل مرحلة (الإعادة ما بتعطي كمان)
         S.nyG = (S.nyG || []).concat(gsig).slice(-400);
         S.coins += HOLI_GIFT; save(); Sound.coins();
-        floater(`<b dir="ltr">🎁 +${HOLI_GIFT}</b><small>${esc(S.seen.nyGift ? Holiday.T('gift') : Holiday.T('giftTip'))}</small>`, 't3');
+        floater(`<b dir="ltr">🎁 +${HOLI_GIFT}</b><small>${esc(S.seen.nyGift ? Holiday.T('gift') : Holiday.T('giftTip'))}</small>`, 't3 gift');
         S.seen.nyGift = 1;
       }
       Music.setProgress(1 - left / total);
@@ -714,7 +714,7 @@
   const FX = { queue: [], timer: 0 };
   function floater(html, cls) {
     // كلمة سلسلة جديدة تلغي كلمة سلسلة أقدم ما زالت تنتظر دورها
-    if (cls !== 'info') FX.queue = FX.queue.filter(q => q.cls === 'info');
+    if (cls !== 'info') FX.queue = FX.queue.filter(q => q.cls === 'info' || / gift$/.test(q.cls || ''));   // رسالة سهم الهدية ما بتنلغى
     FX.queue.push({ html, cls });
     if (!FX.timer) nextFloater();
   }
@@ -1447,8 +1447,10 @@
     if (out.length) { S.medT = Date.now(); save(); updateTools(); }
     return out;
   }
+  const nyOpen = () => !!document.querySelector('.ny-modal');   // إشعار رأس السنة مفتوح: نستنّى يتسكّر
   function maybeMedals() {
     if (current !== 'home' || modalOpen) return;
+    if (nyOpen()) { setTimeout(maybeMedals, 1500); return; }
     const nw = medalCheck();
     if (nw.length) medalCeremony(nw);
   }
@@ -1562,6 +1564,7 @@
   // هدية الدخول اليومية (7 أيام وبعدين ترجع)
   function maybeLogin() {
     if (current !== 'home' || modalOpen || S.level < 2 || S.login.last === today()) return;
+    if (nyOpen()) { setTimeout(maybeLogin, 1500); return; }
     const idx = (S.login.last === yesterday() ? S.login.day : 0) % LOGIN.length;
     const lbl = r => r.chest ? icon('i-chest') : r.c ? `${icon('i-coin')}<b>${r.c}</b>` : `${r.h ? '💡' + r.h : ''}${r.l ? ' 🔍' + r.l : ''}`;
     modal(`<h3>🎁 ${t('loginTitle')}</h3><p>${t('loginSub')}</p><div class="login-grid">${LOGIN.map((r, i) => `<div class="ld ${i < idx ? 'got' : i === idx ? 'today' : ''} ${r.chest ? 'big' : ''}"><small>${t('loginDay').replace('{n}', i + 1)}</small><span>${lbl(r)}</span></div>`).join('')}</div>
@@ -1927,6 +1930,7 @@
   /** السؤال التلقائي: بالرئيسية بس، وبدون إلحاح */
   function maybeUpdate() {
     if (!Upd.on || current !== 'home' || modalOpen) return;
+    if (nyOpen()) { setTimeout(maybeUpdate, 1500); return; }
     if (Upd.thanks) {
       const v = Upd.thanks; Upd.thanks = '';
       modal(`<div class="ne-ic upd ok">🎉</div><h3>${t('updThanksT')}</h3><p>${t('updThanksSub').replace('{v}', `<b dir="ltr">${esc(v)}</b>`)}</p>

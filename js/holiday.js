@@ -77,6 +77,9 @@
     if (document.hidden || !snowCv) return;
     setScreen(activeScreen());
     if (now - lastT < (lowEnd ? 41 : 33)) return;   // ~30 إطار بالثانية بيكفي للثلج (24 عالموبايلات الضعيفة)
+    paint(now);
+  }
+  function paint(now) {
     const dt = Math.min(0.1, (now - lastT) / 1000 || 0.033); lastT = now;
     const sc = screen, g = snowCv.getContext('2d'), W = snowCv.width, H = snowCv.height;
     // نافذة مفتوحة: الثلج بيوقف (ما في داعي نرسم ورا النافذة)
@@ -97,6 +100,12 @@
       if (!dark) g.stroke();   // حافة خفيفة: الأبيض لحاله ما بيبيّن عالخلفية الفاتحة
     }
     g.globalAlpha = 1;
+  }
+  function staticSnow() {
+    if (!snowCv) return;
+    const g = snowCv.getContext('2d');
+    if (screen !== 'home' || anyModal()) { g.clearRect(0, 0, snowCv.width, snowCv.height); paused = anyModal(); return; }
+    lastT = 0; paint(performance.now());
   }
   function buildLights() {
     const el = document.createElement('div');
@@ -120,7 +129,9 @@
     lights = buildLights(); app.insertBefore(lights, snowCv.nextSibling);
     makeFlakes(reduced ? 12 : lowEnd ? 18 : 36); sizeSnow(); setScreen(activeScreen());
     root.addEventListener('resize', sizeSnow);
-    if (!reduced) raf = requestAnimationFrame(loop); else { loop(performance.now() + 100); cancelAnimationFrame(raf); raf = setInterval(() => setScreen(activeScreen()), 500); }   // حركة مخففة: ثلج ثابت
+    // حركة مخففة: ثلج ثابت بالرئيسية بس، بيتمسح بباقي الشاشات وورا النوافذ
+    if (!reduced) raf = requestAnimationFrame(loop);
+    else { const still = () => { const sc = activeScreen(), m = anyModal(); if (sc === screen && m === paused) return; setScreen(sc); paused = false; staticSnow(); }; screen = ''; still(); raf = setInterval(still, 400); }
   }
   function stop() {
     document.body.classList.remove('ny');
@@ -140,7 +151,7 @@
       logo.appendChild(badge);
     }
     badge.textContent = T('badge')(daysLeft());
-    badge.setAttribute('aria-label', T('setting') + '، ' + badge.textContent.replace('🎄 ', ''));
+    badge.setAttribute('aria-label', T('setting') + (lang() === 'en' ? ', ' : '، ') + badge.textContent.replace('🎄 ', ''));
   }
   function notice(force) {
     if (!season() || (!force && st.seen)) return;
@@ -183,6 +194,7 @@
   function setOff(off) {
     st.off = !!off; save();
     if (on()) start(); else stop();
+    refresh();   // الشارة بتظهر/بتختفي فوراً
     if (root.Holiday.onChange) try { root.Holiday.onChange(); } catch (e) { /* ignore */ }
   }
   function refresh() { renderBadge(); renderSetting(); }
