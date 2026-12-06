@@ -1476,7 +1476,7 @@
     { anim: true, medal: true, name: { ar: 'تاج ملكي 👑', en: 'Royal 👑' }, sw: ['#7b35a8', '#f5b700', '#2b0f40'], col: (id, t) => ((id + Math.floor(t * 1.5)) % 3 === 0 ? { b: '#f5b700', e: '#7a4a00', h: '#fff1a8' } : { b: '#7b35a8', e: '#2b0f40', h: '#e6c8ff' }) },
     { anim: true, medal: true, glow: true, name: { ar: 'سهم أسطوري 🔱', en: 'Legendary 🔱' }, sw: ['#00e5ff', '#ff3d7f', '#ffd166'], col: (id, t) => { const h = [190, 330, 45][Math.floor((t * 0.8 + id * 0.21) % 3)]; return { b: hsl(h, 95, 58), e: hsl(h, 80, 26), h: '#ffffff' }; } },
     // ——— 12 · موسمي: هدية ثيم رأس السنة (لا يُشترى؛ يبقى لمن أخذه بعد انتهاء الثيم) ———
-    { anim: true, lights: true, holiday: true, name: { ar: 'أضواء الزينة 🎄', en: 'Festive lights 🎄' }, sw: BULBS.slice(0, 4), col: () => ({ b: '#2d6a4f', e: '#1d3b2a', h: '#95d5b2' }) },
+    { anim: true, lights: true, holiday: true, name: { ar: 'أضواء الزينة 🎄', en: 'Festive Lights 🎄' }, sw: BULBS.slice(0, 4), col: () => ({ b: '#2d6a4f', e: '#1d3b2a', h: '#95d5b2' }) },
   ];
   root.ArrowTrails = TRAILS.map(k => ({ name: k.name, sw: k.sw, holiday: !!k.holiday }));
 

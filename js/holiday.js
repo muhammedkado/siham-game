@@ -15,28 +15,27 @@
   const daysLeft = () => Math.max(1, Math.ceil((END - new Date()) / 864e5));
   const reduced = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
 
+  // النصوص: Search Content Planner، review/copy.md. d = الأيام لحد نهاية آخر يوم (1 = اليوم هو الأخير)
   const TXT = {
     ar: {
-      title: '🎄 سهام بحُلّة رأس السنة',
-      body: 'زيّنّا سهام بالثلج والأضواء، وأضفنا سهم الهدية 🎁 وستايل «أضواء الزينة» هديةً لك. الثيم مؤقت ويختفي بعد 10 كانون الثاني.',
-      ok: 'يلا نلعب',
-      badge: d => d === 1 ? '🎄 آخر يوم للثيم' : d === 2 ? '🎄 ينتهي بعد يومين' : d <= 10 ? `🎄 ينتهي بعد ${d} أيام` : `🎄 ينتهي بعد ${d} يومًا`,
-      setting: 'زينة رأس السنة',
-      settingSub: 'الثلج والأضواء والخلفيات، حتى 10 كانون الثاني',
-      gift: 'هدية',
-      giftTip: 'سهم الهدية: أخرِجه لتربح عملات!',
-      trailGift: '🎄 «أضواء الزينة» صار لك: فعّله من المتجر',
+      title: 'أجواء رأس السنة 🎄',
+      body: 'ثلج وأضواء ملوّنة وسهم هدية يمنحك عملات! وأسهمك صار لها مظهر «أضواء الزينة» هديةً. هذه الأجواء مؤقتة وتنتهي في 10 يناير 2027.',
+      ok: 'هيا نحتفل',
+      badge: d => { const n = d - 1; return '🎄 ' + (n <= 0 ? 'ينتهي اليوم' : n === 1 ? 'ينتهي غداً' : n === 2 ? 'ينتهي بعد يومين' : n <= 10 ? `ينتهي بعد ${n} أيام` : `ينتهي بعد ${n} يوماً`); },
+      setting: 'أجواء رأس السنة',
+      settingSub: 'ثلج وأضواء وخلفيات احتفالية حتى 10 يناير',
+      gift: 'سهم الهدية',
+      giftTip: 'حرّر سهم الهدية 🎁 لتحصل على عملات!',
     },
     en: {
-      title: '🎄 Siham’s New Year look',
-      body: 'Snow, festive lights, a new 🎁 gift arrow and the «Festive lights» arrow style as a present. This theme is temporary and ends after 10 January.',
-      ok: 'Let’s play',
-      badge: d => d === 1 ? '🎄 Last day of the theme' : `🎄 Ends in ${d} days`,
-      setting: 'New Year decorations',
-      settingSub: 'Snow, lights and backgrounds, until 10 Jan',
-      gift: 'Gift',
-      giftTip: 'Gift arrow: clear it to win coins!',
-      trailGift: '🎄 «Festive lights» is yours: equip it in the Shop',
+      title: 'New Year Vibes 🎄',
+      body: 'Snow, colored lights and a gift arrow that gives coins! Plus the «Festive Lights» arrow style as a present. This theme is temporary and ends on 10 Jan 2027.',
+      ok: 'Let’s go!',
+      badge: d => { const n = d - 1; return '🎄 ' + (n <= 0 ? 'Ends today' : n === 1 ? 'Ends tomorrow' : `Ends in ${n} days`); },
+      setting: 'New Year theme',
+      settingSub: 'Snow, lights and festive backgrounds until 10 Jan',
+      gift: 'Gift Arrow',
+      giftTip: 'Clear the gift arrow 🎁 to win coins!',
     },
   };
   const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'ar');
@@ -157,7 +156,7 @@
       row.querySelector('input').addEventListener('change', e => { setOff(!e.target.checked); });
       ref.parentNode.insertBefore(row, ref);
     }
-    row.querySelector('span > span').textContent = '🎄 ' + T('setting');
+    row.querySelector('span > span').textContent = T('setting') + ' 🎄';
     row.querySelector('small').textContent = T('settingSub');
     row.querySelector('input').checked = !st.off;
   }
