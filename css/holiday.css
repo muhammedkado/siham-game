@@ -1,4 +1,6 @@
 /* سهام — ثيم رأس السنة (مؤقت، بيشتغل بس لما body فيه .ny — شوف js/holiday.js) */
+body{--ny-red:#C81E3A;--ny-green:#178A52;--ny-gold:#F2B705;--ny-blue:#1F6FE0;--ny-pink:#FF5D8F;--ny-wire:#4A5A4C}
+body[data-theme="dark"]{--ny-red:#FF5A6E;--ny-green:#3DDC97;--ny-gold:#FFD25E;--ny-blue:#5AB4FF;--ny-pink:#FF8FB1;--ny-wire:#7A82A8}
 body.ny{--bgimg:url(../img/bg-day-ny.jpg)}
 body.ny[data-theme="dark"]{--bgimg:url(../img/bg-night-ny.jpg)}
 body.ny[data-theme="sepia"]{--bgimg:url(../img/bg-day-ny.jpg)}
@@ -7,18 +9,26 @@ body.ny[data-theme="sepia"]{--bgimg:url(../img/bg-day-ny.jpg)}
 .ny-snow{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 
 /* سلسلة الأضواء: بأعلى الشاشة بمسافة الهامش، تحت الأزرار */
-.ny-lights{position:absolute;left:0;right:0;top:env(safe-area-inset-top);height:30px;z-index:-1;pointer-events:none;overflow:visible}
-.ny-lights svg{position:absolute;inset:0;width:100%;height:30px}
+.ny-lights{position:absolute;left:0;right:0;top:env(safe-area-inset-top);height:24px;z-index:-1;pointer-events:none;overflow:visible}
+.ny-lights svg{position:absolute;inset:0;width:100%;height:24px}
+/* الأضواء بالرئيسية واللعب بس */
+.ny-lights:not([data-screen="home"]):not([data-screen="game"]){display:none}
 .ny-bulbs i{position:absolute;width:7px;height:10px;margin-left:-3.5px;border-radius:50% 50% 45% 45%;background:var(--c);
-  box-shadow:0 0 6px 2px color-mix(in srgb,var(--c) 70%,transparent);animation:nyBlink 1.8s ease-in-out infinite}
+  animation:nyBlink 2.4s ease-in-out infinite}
+body[data-theme="dark"] .ny-bulbs i{box-shadow:0 0 9px 2px color-mix(in srgb,var(--c) 30%,transparent)}
+body:not([data-theme="dark"]) .ny-bulbs i:nth-child(5n+2){outline:1px solid #8A5A00;outline-offset:-1px}
 .ny-bulbs i::before{content:"";position:absolute;left:1.5px;top:-3px;width:4px;height:3px;border-radius:1px;background:#3d4a43}
-@keyframes nyBlink{0%,100%{opacity:1;filter:brightness(1.15)}50%{opacity:.35;filter:brightness(.8);box-shadow:none}}
+/* لمعة بالشفافية بس: ولا مرة طفي كامل، ولا وميض (WCAG 2.3.1) */
+@keyframes nyBlink{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes nyBlinkSoft{0%,100%{opacity:1}50%{opacity:.7}}
 /* باللعب: الأضواء أخف حتى ما تلهي عن الرقعة */
-.ny-lights[data-screen="game"]{opacity:.55}
+.ny-lights[data-screen="game"]{opacity:.7}
+.ny-lights[data-screen="game"] .ny-bulbs i{animation-name:nyBlinkSoft;animation-duration:4s}
 
 /* الشارة تحت الشعار: بتقول إنو الثيم مؤقت وكم يوم باقي (لمسة = الإشعار مرة تانية) */
 .ny-badge{display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:5px 12px;border-radius:999px;font-size:13px;font-weight:800;
-  color:#7a1328;background:linear-gradient(135deg,#fff1f3,#ffe3c2);border:1.5px solid #f5b8c4;box-shadow:var(--shadow)}
+  color:#7a1328;background:linear-gradient(135deg,#fff1f3,#ffe3c2);border:1.5px solid #f5b8c4;box-shadow:var(--shadow);position:relative}
+.ny-badge::after{content:"";position:absolute;inset:-8px 0}   /* منطقة لمس 44px */
 body[data-theme="dark"] .ny-badge{color:#ffd9e0;background:linear-gradient(135deg,#4a1830,#3b2a12);border-color:#8a3a55}
 
 /* الإشعار لمرة وحدة */
@@ -36,5 +46,6 @@ body[data-theme="dark"] .ny-badge{color:#ffd9e0;background:linear-gradient(135de
 .ny-card small{display:block;margin:0 0 12px;font-weight:800;color:#c2334f}
 body[data-theme="dark"] .ny-card small{color:#ff8fa3}
 .ny-card .btn{width:100%}
+.ny-off{display:block;width:100%;min-height:44px;margin-top:4px;background:none;border:0;color:var(--sub);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
 
 @media (prefers-reduced-motion: reduce){.ny-bulbs i,.ny-art span{animation:none}}

@@ -26,6 +26,8 @@
       settingSub: 'ثلج وأضواء وخلفيات احتفالية حتى 10 يناير',
       gift: 'سهم الهدية',
       giftTip: 'حرّر سهم الهدية 🎁 لتحصل على عملات!',
+      present: '🎄 هدية رأس السنة',
+      off: 'إيقاف الزينة',
     },
     en: {
       title: 'New Year Vibes 🎄',
@@ -36,16 +38,18 @@
       settingSub: 'Snow, lights and festive backgrounds until 10 Jan',
       gift: 'Gift Arrow',
       giftTip: 'Clear the gift arrow 🎁 to win coins!',
+      present: '🎄 New Year gift',
+      off: 'Turn off decorations',
     },
   };
   const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'ar');
   const T = k => TXT[lang()][k];
 
-  /** كم سهم هدية بالمرحلة (حسب حجمها)، وأي أسهم: ثابتة لنفس المرحلة حتى لو رجع اللاعب */
+  /** أي سهم بيصير هدية: ثابت لنفس المرحلة حتى لو رجع اللاعب */
   function giftIds(arrows, W, H) {
     if (!on()) return [];
     const plain = arrows.filter(a => !a.kind);
-    const n = plain.length >= 150 ? 3 : plain.length >= 60 ? 2 : plain.length >= 12 ? 1 : 0;
+    const n = plain.length >= 12 ? 1 : 0;   // سهم هدية واحد بس بالمرحلة
     if (!n) return [];
     let h = (W * 131 + H * 7 + arrows.length) | 0;
     const score = a => { h = (Math.imul(h ^ (a.cells[0] + 1), 2654435761) + a.id) | 0; return h >>> 0; };
@@ -53,7 +57,10 @@
   }
 
   // ——— المؤثرات ———
-  let snowCv = null, lights = null, badge = null, row = null, raf = 0, flakes = [], lastT = 0, screen = 'home';
+  let snowCv = null, lights = null, badge = null, row = null, raf = 0, flakes = [], lastT = 0, screen = '', arrowsN = 0, paused = false;
+  const lowEnd = (() => { try { return (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 2; } catch (e) { return false; } })();
+  const anyModal = () => { const m = document.getElementById('modal'); return !!document.querySelector('.ny-modal') || !!(m && !m.classList.contains('hidden')); };
+  function setScreen(sc) { if (sc === screen) return; screen = sc; if (snowCv) snowCv.dataset.screen = sc; if (lights) lights.dataset.screen = sc; }
   function activeScreen() { const s = document.querySelector('.screen.active'); return s ? s.id : 'home'; }
   function makeFlakes(n) {
     flakes = [];
@@ -67,13 +74,16 @@
   function loop(now) {
     raf = requestAnimationFrame(loop);
     if (document.hidden || !snowCv) return;
-    if (now - lastT < 33) return;   // ~30 إطار بالثانية بيكفي للثلج
+    setScreen(activeScreen());
+    if (now - lastT < (lowEnd ? 41 : 33)) return;   // ~30 إطار بالثانية بيكفي للثلج (24 عالموبايلات الضعيفة)
     const dt = Math.min(0.1, (now - lastT) / 1000 || 0.033); lastT = now;
-    const sc = activeScreen();
-    if (sc !== screen) { screen = sc; snowCv.dataset.screen = sc; if (lights) lights.dataset.screen = sc; }
-    const g = snowCv.getContext('2d'), W = snowCv.width, H = snowCv.height;
+    const sc = screen, g = snowCv.getContext('2d'), W = snowCv.width, H = snowCv.height;
+    // نافذة مفتوحة: الثلج بيوقف (ما في داعي نرسم ورا النافذة)
+    if (anyModal()) { if (!paused) { g.clearRect(0, 0, W, H); paused = true; } return; }
+    paused = false;
     g.clearRect(0, 0, W, H);
-    const playing = sc === 'game', n = playing ? Math.min(14, flakes.length) : flakes.length;   // باللعب: ثلج خفيف وبطيء ما بيلهي عن الرقعة
+    // باللعب: ثلج خفيف وبطيء، وما في ثلج أبداً عالرقع الكبيرة (40 سهم وفوق) حتى ما يلهي ولا يتقّل
+    const playing = sc === 'game', n = playing ? (arrowsN >= 40 ? 0 : Math.min(lowEnd ? 9 : 18, flakes.length)) : flakes.length;
     const dark = document.body.dataset.theme === 'dark';
     g.fillStyle = dark ? '#ffffff' : '#ffffff';
     for (let i = 0; i < n; i++) {
@@ -89,11 +99,12 @@
   function buildLights() {
     const el = document.createElement('div');
     el.className = 'ny-lights'; el.setAttribute('aria-hidden', 'true');
-    const cols = ['#ff4d6d', '#ffd166', '#06d6a0', '#4cc9f0', '#c77dff'];
-    let svg = '<svg viewBox="0 0 400 34" preserveAspectRatio="none"><path d="M0 6 Q50 26 100 8 T200 8 T300 8 T400 6" fill="none" stroke="#2c3e35" stroke-width="1.6"/></svg><div class="ny-bulbs">';
-    for (let i = 0; i < 16; i++) {
-      const x = (i + 0.5) / 16, sag = Math.abs(Math.sin(Math.PI * ((x * 400) % 100) / 100));   // تقريباً على نفس تموّج السلك
-      svg += `<i style="left:${(x * 100).toFixed(2)}%;top:${(6 + sag * 14).toFixed(1)}px;--c:${cols[i % cols.length]};animation-delay:${((i * 0.37) % 1.8).toFixed(2)}s"></i>`;
+    const cols = ['red', 'gold', 'green', 'blue', 'pink'];
+    // 4 تموّجات: السلك على y=2 عند نقاط التعليق و y=12 بالنص، ورأس أوطى لمبة ≤ 22px (فوق عنوان اللعبة)
+    let svg = '<svg viewBox="0 0 400 24" preserveAspectRatio="none"><path d="M0 2 Q50 22 100 2 T200 2 T300 2 T400 2" fill="none" stroke="var(--ny-wire)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><div class="ny-bulbs">';
+    for (let i = 0; i < 15; i++) {
+      const x = (i + 0.5) / 15, u = (x * 4) % 1, y = 2 + 40 * u * (1 - u);   // نفس منحنى السلك
+      svg += `<i style="left:${(x * 100).toFixed(2)}%;top:${y.toFixed(1)}px;--c:var(--ny-${cols[i % cols.length]});animation-delay:${(-i * 0.37).toFixed(2)}s"></i>`;
     }
     el.innerHTML = svg + '</div>';
     return el;
@@ -105,13 +116,13 @@
     snowCv = document.createElement('canvas'); snowCv.className = 'ny-snow'; snowCv.setAttribute('aria-hidden', 'true');
     app.insertBefore(snowCv, app.firstChild);
     lights = buildLights(); app.insertBefore(lights, snowCv.nextSibling);
-    makeFlakes(reduced ? 18 : 46); sizeSnow();
+    makeFlakes(reduced ? 12 : lowEnd ? 18 : 36); sizeSnow(); setScreen(activeScreen());
     root.addEventListener('resize', sizeSnow);
-    if (!reduced) raf = requestAnimationFrame(loop); else loop(performance.now() + 100);
+    if (!reduced) raf = requestAnimationFrame(loop); else { loop(performance.now() + 100); cancelAnimationFrame(raf); raf = setInterval(() => setScreen(activeScreen()), 500); }   // حركة مخففة: ثلج ثابت
   }
   function stop() {
     document.body.classList.remove('ny');
-    cancelAnimationFrame(raf); raf = 0;
+    cancelAnimationFrame(raf); clearInterval(raf); raf = 0;
     if (snowCv) snowCv.remove(); if (lights) lights.remove(); snowCv = lights = null;
     root.removeEventListener('resize', sizeSnow);
   }
@@ -120,29 +131,34 @@
   function renderBadge() {
     const logo = document.querySelector('#home .logo');
     if (!logo) return;
-    if (!season()) { if (badge) badge.remove(); badge = null; return; }
+    if (!on()) { if (badge) badge.remove(); badge = null; return; }   // الزينة طافية: ما في شارة
     if (!badge) {
       badge = document.createElement('button'); badge.className = 'ny-badge'; badge.type = 'button';
       badge.addEventListener('click', () => notice(true));
       logo.appendChild(badge);
     }
     badge.textContent = T('badge')(daysLeft());
+    badge.setAttribute('aria-label', T('setting') + '، ' + badge.textContent.replace('🎄 ', ''));
   }
   function notice(force) {
     if (!season() || (!force && st.seen)) return;
     const m = document.getElementById('modal');
-    if (!force && m && !m.classList.contains('hidden')) { setTimeout(() => notice(false), 2500); return; }   // نافذة تانية مفتوحة (هدية الدخول…): نستنّى
+    // نافذة تانية مفتوحة (هدية الدخول…) أو اللاعب مش بالرئيسية أو لسا ما خلّص المرحلة 1: نستنّى
+    const ready = !root.Holiday.canNotice || root.Holiday.canNotice();
+    if (!force && ((m && !m.classList.contains('hidden')) || !ready)) { setTimeout(() => notice(false), 2500); return; }
     if (document.querySelector('.ny-modal')) return;
     st.seen = 1; save();
     const w = document.createElement('div');
     w.className = 'ny-modal'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
-    w.innerHTML = `<div class="ny-card"><div class="ny-art" aria-hidden="true"><span>🎄</span><span>❄️</span><span>🎁</span></div><h3></h3><p></p><small></small><button class="btn primary" type="button"></button></div>`;
+    w.innerHTML = `<div class="ny-card"><div class="ny-art" aria-hidden="true"><span>🎄</span><span>❄️</span><span>🎁</span></div><h3></h3><p></p><small></small><button class="btn primary" type="button"></button><button class="ny-off" type="button"></button></div>`;
     w.querySelector('h3').textContent = T('title');
     w.querySelector('p').textContent = T('body');
     w.querySelector('small').textContent = T('badge')(daysLeft());
     const b = w.querySelector('button'); b.textContent = T('ok');
     const close = () => { w.classList.add('out'); setTimeout(() => w.remove(), 220); };
-    b.addEventListener('click', close); w.addEventListener('click', e => { if (e.target === w) close(); });
+    b.addEventListener('click', close);
+    const offB = w.querySelector('.ny-off');
+    if (on()) { offB.textContent = T('off'); offB.addEventListener('click', () => { setOff(true); refresh(); close(); }); } else offB.remove(); w.addEventListener('click', e => { if (e.target === w) close(); });
     document.getElementById('app').appendChild(w);
     setTimeout(() => b.focus && b.focus(), 50);
   }
@@ -177,5 +193,6 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
-  root.Holiday = { season, on, daysLeft, giftIds, T, setOff, refresh, notice, onChange: null };
+  const board = n => { arrowsN = n | 0; };
+  root.Holiday = { season, on, daysLeft, giftIds, T, setOff, refresh, notice, board, onChange: null, canNotice: null };
 })(window);

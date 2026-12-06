@@ -56,7 +56,7 @@
         return { id: a.id, cells: a.cells, dir: a.dir, pts, alive: true, busy: false, cols: a.cells.map(c => level.color[c] || '#8890a0'),
           kind: a.kind || null, lit: false, fuse: 0, boom: false };
       });
-      if (!level.art && !level.gem && root.Holiday && root.Holiday.on()) { // ثيم رأس السنة: سهم أو أكتر بيصير هدية
+      if (!level.art && !level.gem && (!opts || opts.gift !== false) && root.Holiday && root.Holiday.on()) { // ثيم رأس السنة: سهم واحد بيصير هدية (مش باليومي ولا قبل المرحلة 5)
         const ids = new Set(root.Holiday.giftIds(this.arrows, W, H));
         for (const a of this.arrows) if (ids.has(a.id)) a.kind = 'gift';
       }

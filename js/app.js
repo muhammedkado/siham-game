@@ -36,6 +36,7 @@
   if (S.prof.a < 0) S.prof.a = Math.floor(Math.random() * 24);
   // ثيم رأس السنة (js/holiday.js): ستايل «أضواء الزينة» (رقم 12) هدية لكل لاعب خلال فترة الثيم، ويبقى معه بعدها
   const HOLI_TRAIL = 12;
+  if (window.Holiday) Holiday.canNotice = () => current === 'home' && (S.level || 1) >= 2;   // الإشعار بالرئيسية بس، وبعد ما يخلص المرحلة 1
   if (window.Holiday && Holiday.season() && !S.own.trail.includes(HOLI_TRAIL)) { S.own.trail.push(HOLI_TRAIL); S.seen.nyTrail = 0; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } }
   Gen.setLevelPics(() => S.lvPic);
   let cloudOn = false, cloudT = 0;
@@ -493,7 +494,9 @@
       engine.setHot(hotOf(G.streak));
       Sound.pop(total - left - 1, total, G.combo);
       if (info.auto) { Sound.zap(info.chain); G.zapBest = Math.max(G.zapBest || 0, info.chain); }
-      if (info.gift) { // سهم الهدية (ثيم رأس السنة): عملات فورية
+      const gsig = info.gift && G.level ? runSig(G.level) : '';
+      if (info.gift && !(S.nyG || []).includes(gsig)) { // سهم الهدية (ثيم رأس السنة): عملات فورية، مرة وحدة لكل مرحلة (الإعادة ما بتعطي كمان)
+        S.nyG = (S.nyG || []).concat(gsig).slice(-400);
         S.coins += HOLI_GIFT; save(); Sound.coins();
         floater(`<b dir="ltr">🎁 +${HOLI_GIFT}</b><small>${esc(S.seen.nyGift ? Holiday.T('gift') : Holiday.T('giftTip'))}</small>`, 't3');
         S.seen.nyGift = 1;
@@ -608,7 +611,8 @@
     applyStyle();
     hideCoach(); hideNudge(true); closeModal(); setLensUI(false); clearFx();
     show('game');
-    engine.load(level, { hearts, zen });
+    if (window.Holiday) Holiday.board(level.arrows.length);
+    engine.load(level, { hearts, zen, gift: G.mode !== 'daily' && !(G.mode === 'journey' && G.n < 5) });
     if (run) {
       engine.restore(run.st);
       G.usedChance = !!run.used; G.adHearts = run.adH || 0; G.coinHearts = run.coinH || 0;
@@ -1602,7 +1606,7 @@
     g.innerHTML = list.map((it, i) => {
       const own = S.own[kind].includes(i), on = S.eq[kind] === i, p = priceOf(kind, i);
       if (it.holiday && !own) return '';   // ستايل موسمي: ما بينباع، بيظهر بس لمين أخده
-      const btn = own && it.holiday && !on ? `<button class="sh-btn" data-eq="${i}">${t('equip')}</button><small class="sh-need">🎄 ${esc(Holiday.T('gift'))}</small>` : !own && kind === 'trail' && i >= MEDAL_TRAIL0 ? `<button class="sh-btn medal" disabled>🏅 ${t('medalOnly')}</button>` : on ? `<button class="sh-btn on" disabled>${t('equipped')}</button>` : own ? `<button class="sh-btn" data-eq="${i}">${t('equip')}</button>` : `<button class="sh-btn buy ${p > S.coins ? 'poor' : ''}" data-buy="${i}">${icon('i-coin')} ${p}</button>${p > S.coins ? `<small class="sh-need">${t('notEnough').replace('{n}', p - S.coins)}</small>` : ''}`;
+      const btn = own && it.holiday && !on ? `<button class="sh-btn" data-eq="${i}">${t('equip')}</button><small class="sh-need">${esc(Holiday.T('present'))}</small>` : !own && kind === 'trail' && i >= MEDAL_TRAIL0 ? `<button class="sh-btn medal" disabled>🏅 ${t('medalOnly')}</button>` : on ? `<button class="sh-btn on" disabled>${t('equipped')}</button>` : own ? `<button class="sh-btn" data-eq="${i}">${t('equip')}</button>` : `<button class="sh-btn buy ${p > S.coins ? 'poor' : ''}" data-buy="${i}">${icon('i-coin')} ${p}</button>${p > S.coins ? `<small class="sh-need">${t('notEnough').replace('{n}', p - S.coins)}</small>` : ''}`;
       return `<div class="sh-card ${on ? 'on' : ''} ${own ? '' : 'locked'}"><canvas data-i="${i}"></canvas><b>${esc(it.name[S.set.lang])}</b>${btn}</div>`;
     }).join('');
     g.querySelectorAll('[data-eq]').forEach(b => b.addEventListener('click', () => { Sound.click(); S.eq[kind] = +b.dataset.eq; save(); applyStyle(); renderShop(); }));
