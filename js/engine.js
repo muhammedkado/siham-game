@@ -16,6 +16,9 @@
   const BOLT_C = { b: '#fffdf2', e: '#f59e0b', h: '#ffffff' }, BOLT_GLOW = '#ffc400', BOLT_INK = '#f59e0b';
   const BOMB_C = { b: '#5b5f7a', e: '#23253a', h: '#b9bdd6' }, BOMB_LIT = { b: '#be123c', e: '#4c0519', h: '#ffb3c1' };
   const BOMB_HOT = { b: '#ff5a6e', e: '#7f1028', h: '#ffe4e8' }, BURNT_C = { b: '#8d91a3', e: '#4a4d5c', h: '#c9ccd8' };
+  // سهم الهدية (ثيم رأس السنة، js/holiday.js): أحمر بشريطة ذهبية، بيعطي عملات لما يطلع
+  const GIFT_C = { b: '#e63946', e: '#7a1020', h: '#ffd1d6' };
+  const BULBS = ['#ff4d6d', '#ffd166', '#06d6a0', '#4cc9f0', '#c77dff'];
   const BOLT_GLYPH = [[13.5, 1.5], [4, 13.5], [10.5, 13.5], [9.5, 22.5], [20, 9.5], [13.2, 9.5]];
 
   class Engine {
@@ -53,6 +56,10 @@
         return { id: a.id, cells: a.cells, dir: a.dir, pts, alive: true, busy: false, cols: a.cells.map(c => level.color[c] || '#8890a0'),
           kind: a.kind || null, lit: false, fuse: 0, boom: false };
       });
+      if (!level.art && !level.gem && root.Holiday && root.Holiday.on()) { // ثيم رأس السنة: سهم أو أكتر بيصير هدية
+        const ids = new Set(root.Holiday.giftIds(this.arrows, W, H));
+        for (const a of this.arrows) if (ids.has(a.id)) a.kind = 'gift';
+      }
       this.bombs = this.arrows.filter(a => a.kind === 'bomb');
       this.autoQ = []; this.zapN = 0;
       const sp = level.spec || {};
@@ -329,7 +336,7 @@
       if (a.kind === 'bomb' && a.lit && a.fuse > 0) { defused = a.fuse; a.fuse = 0; }
       if (!auto) for (const b of this.bombs) if (b.alive && b.lit && b.fuse > 0 && --b.fuse === 0) this._explode(b);
       this.zapN = auto ? this.zapN + 1 : 0;
-      if (this.h.onExit) this.h.onExit(this.left, this.total, { auto: !!auto, chain: this.zapN, defused, bomb: a.kind === 'bomb' });
+      if (this.h.onExit) this.h.onExit(this.left, this.total, { auto: !!auto, chain: this.zapN, defused, bomb: a.kind === 'bomb', gift: a.kind === 'gift' });
       an.hot = this.hot;   // التطبيق يحدّث مستوى السلسلة داخل onExit
       this._ignite(false);
       this._scanBolts();
@@ -701,8 +708,11 @@
         const sub = subPath(an.E, u, u + an.n);
         const kc = an.a.kind ? this._kindCol(an.a) : null;
         if (this.trail) {
-          const tc = col !== th.ink ? { b: col, e: edgeOf(col), h: lightOf(col) } : (kc || this._trailCol(an.a));
-          this._tube(sub, an.a.dir, tc, kc ? lw * 1.12 : lw);
+          if (col === th.ink && !kc && TRAILS[this.trail % TRAILS.length].lights) this._lights(sub, an.a.dir, lw, an.a.id);
+          else {
+            const tc = col !== th.ink ? { b: col, e: edgeOf(col), h: lightOf(col) } : (kc || this._trailCol(an.a));
+            this._tube(sub, an.a.dir, tc, kc ? lw * 1.12 : lw);
+          }
         } else this._arrow(sub, an.a.dir, col === th.ink && kc ? (an.a.kind === 'bolt' ? BOLT_INK : kc.b) : col, kc ? lw * 1.5 : lw);
         ctx.globalAlpha = 1;
       }
@@ -856,6 +866,7 @@
     // ——— العناصر الخاصة: اللون والعلامات ———
     _kindCol(a) {
       if (a.kind === 'bolt') return BOLT_C;
+      if (a.kind === 'gift') return GIFT_C;
       if (a.boom) return BURNT_C;
       if (!a.lit) return BOMB_C;
       return a.fuse <= 3 && Math.sin(this.time * 9) > 0 ? BOMB_HOT : BOMB_LIT;
@@ -940,6 +951,18 @@
         const q = bomb ? a.pts[(a.pts.length - 1) >> 1] : a.pts[0];
         const x = v.ox + (this._sh || 0) + q[0] * v.s, y = v.oy + q[1] * v.s;
         if (x < -30 || y < -30 || x > this.cw + 30 || y > this.ch + 30) continue;
+        if (a.kind === 'gift') { // علبة هدية صغيرة بشريطة وفيونكة على ذيل السهم
+          const r = clamp(v.s * 0.38, 7, 12), bob = Math.sin(this.time * 3 + a.id) * r * 0.08;
+          ctx.save(); ctx.translate(x, y + bob);
+          ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, r * 0.95, r * 0.85, r * 0.22, 0, 0, 7); ctx.fill();
+          ctx.fillStyle = '#e63946'; ctx.strokeStyle = '#7a1020'; ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.rect(-r * 0.8, -r * 0.45, r * 1.6, r * 1.3); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ff6b7a'; ctx.beginPath(); ctx.rect(-r * 0.9, -r * 0.75, r * 1.8, r * 0.4); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ffd166'; ctx.fillRect(-r * 0.16, -r * 0.75, r * 0.32, r * 1.6);
+          ctx.beginPath(); ctx.ellipse(-r * 0.32, -r * 0.92, r * 0.3, r * 0.2, -0.5, 0, 7); ctx.ellipse(r * 0.32, -r * 0.92, r * 0.3, r * 0.2, 0.5, 0, 7); ctx.fill();
+          ctx.restore();
+          continue;
+        }
         if (!bomb) {
           const r = clamp(v.s * 0.36, 6, 11), k = (r * 1.5) / 24;
           ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = '#fff6c2'; ctx.fill();
@@ -985,6 +1008,34 @@
       ctx.save(); ctx.globalAlpha *= 0.8; ctx.strokeStyle = c.h; ctx.lineWidth = lw * 0.48; strokePoly(ctx, pts); ctx.restore();
       this._artHead(pts[pts.length - 1], dir, bw * 1.18, (ew - bw) / 2, c.b, c.e);
     }
+    /** ستايل «أضواء الزينة»: سلك أخضر غامق عليه لمبات ملوّنة بتضوي وبتطفي، والرأس نجمة ذهبية */
+    _lights(pts, dir, lw, id) {
+      const ctx = this.ctx, t = this.time || 0;
+      if (pts.length === 1) { const [dx, dy] = DIRS[dir]; pts = [[pts[0][0] - dx * 0.3, pts[0][1] - dy * 0.3], pts[0]]; }
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#1d3b2a'; ctx.lineWidth = lw * 0.55; strokePoly(ctx, pts);
+      // لمبة كل نص خانة على طول السلك
+      let k = 0;
+      const ga = ctx.globalAlpha;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], L = Math.hypot(x1 - x0, y1 - y0), m = Math.max(1, Math.round(L / 0.5));
+        for (let j = i ? 1 : 0; j <= m; j++) {
+          if (i === pts.length - 2 && j === m) break;   // آخر نقطة للرأس
+          const u = j / m, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u, c = BULBS[(id * 3 + k) % BULBS.length];
+          const lit = ((k + Math.floor(t * 2.2 + id * 0.7)) % 3) !== 0;
+          if (lit) { ctx.globalAlpha = ga * 0.35; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, lw * 1.7, 0, 7); ctx.fill(); ctx.globalAlpha = ga; }
+          ctx.fillStyle = lit ? c : edgeOf(c); ctx.beginPath(); ctx.ellipse(x, y, lw * 0.72, lw * 0.9, 0, 0, 7); ctx.fill();
+          if (lit) { ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(x - lw * 0.22, y - lw * 0.3, lw * 0.22, 0, 7); ctx.fill(); }
+          k++;
+        }
+      }
+      // الرأس: نجمة ذهبية بتلمع
+      const [hx, hy] = pts[pts.length - 1], [dx, dy] = DIRS[dir], R = lw * 2.1 * (1 + 0.08 * Math.sin(t * 5 + id)), a0 = Math.atan2(dy, dx);
+      ctx.globalAlpha = ga * 0.3; ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(hx, hy, R * 1.5, 0, 7); ctx.fill(); ctx.globalAlpha = ga;
+      ctx.beginPath();
+      for (let s = 0; s < 10; s++) { const r = s % 2 ? R * 0.45 : R, an = a0 + s * Math.PI / 5; ctx.lineTo(hx + Math.cos(an) * r, hy + Math.sin(an) * r); }
+      ctx.closePath(); ctx.fillStyle = '#ffc93c'; ctx.fill(); ctx.strokeStyle = '#a86a00'; ctx.lineWidth = lw * 0.18; ctx.stroke();
+    }
     _trailArrows(lw, animIds, pulse) {
       const ctx = this.ctx, th = this.theme, ln = this.lens, T = TRAILS[this.trail % TRAILS.length];
       const bw = lw * 1.5, ew = lw * 2.25;
@@ -998,6 +1049,7 @@
         if (ln && ln.id === a.id) col = ln.block ? th.danger : th.ok;
         if (col) { special.push([a, col]); continue; }
         if (a.kind) { kinds.push(a); continue; }
+        if (T.lights) { heads.push([a, null]); continue; }
         const c = this._trailCol(a), k = c.b + c.e + c.h;
         let g = groups.get(k);
         if (!g) { g = { c, p: new Path2D() }; groups.set(k, g); }
@@ -1014,7 +1066,7 @@
       ctx.lineWidth = bw; for (const g of groups.values()) { ctx.strokeStyle = g.c.b; ctx.stroke(g.p); }
       ctx.globalAlpha = ga * 0.8; ctx.lineWidth = lw * 0.48; for (const g of groups.values()) { ctx.strokeStyle = g.c.h; ctx.stroke(g.p); }
       ctx.globalAlpha = ga;
-      for (const [a, c] of heads) this._artHead(a.pts[a.pts.length - 1], a.dir, bw * 1.18, (ew - bw) / 2, c.b, c.e);
+      for (const [a, c] of heads) { if (!c) { this._lights(a.pts, a.dir, lw, a.id); continue; } this._artHead(a.pts[a.pts.length - 1], a.dir, bw * 1.18, (ew - bw) / 2, c.b, c.e); }
       for (const a of kinds) {
         const c = this._kindCol(a);
         if (a.kind === 'bolt' || (a.lit && !a.boom)) { ctx.strokeStyle = a.kind === 'bolt' ? BOLT_GLOW : c.b; ctx.globalAlpha = ga * 0.34; ctx.lineWidth = ew * 2.2; strokePoly(ctx, a.pts.length > 1 ? a.pts : [a.pts[0], a.pts[0]]); ctx.globalAlpha = ga; }
@@ -1423,8 +1475,10 @@
     { anim: true, medal: true, glow: true, name: { ar: 'شفق قطبي 🌠', en: 'Aurora 🌠' }, sw: ['#2bffb1', '#4cc9f0', '#b388ff'], col: (id, t) => { const h = Math.round((170 + 75 * Math.sin(t * 1.2 + id * 0.45)) / 10) * 10; return { b: hsl(h, 85, 58), e: hsl(h, 70, 24), h: hsl(h, 100, 88) }; } },
     { anim: true, medal: true, name: { ar: 'تاج ملكي 👑', en: 'Royal 👑' }, sw: ['#7b35a8', '#f5b700', '#2b0f40'], col: (id, t) => ((id + Math.floor(t * 1.5)) % 3 === 0 ? { b: '#f5b700', e: '#7a4a00', h: '#fff1a8' } : { b: '#7b35a8', e: '#2b0f40', h: '#e6c8ff' }) },
     { anim: true, medal: true, glow: true, name: { ar: 'سهم أسطوري 🔱', en: 'Legendary 🔱' }, sw: ['#00e5ff', '#ff3d7f', '#ffd166'], col: (id, t) => { const h = [190, 330, 45][Math.floor((t * 0.8 + id * 0.21) % 3)]; return { b: hsl(h, 95, 58), e: hsl(h, 80, 26), h: '#ffffff' }; } },
+    // ——— 12 · موسمي: هدية ثيم رأس السنة (لا يُشترى؛ يبقى لمن أخذه بعد انتهاء الثيم) ———
+    { anim: true, lights: true, holiday: true, name: { ar: 'أضواء الزينة 🎄', en: 'Festive lights 🎄' }, sw: BULBS.slice(0, 4), col: () => ({ b: '#2d6a4f', e: '#1d3b2a', h: '#95d5b2' }) },
   ];
-  root.ArrowTrails = TRAILS.map(k => ({ name: k.name, sw: k.sw }));
+  root.ArrowTrails = TRAILS.map(k => ({ name: k.name, sw: k.sw, holiday: !!k.holiday }));
 
   const lightCache = {};
   function lightOf(hex) {
@@ -1491,6 +1545,7 @@
       ];
       for (const a of A) {
         if (!idx) f._arrow(a.pts, a.dir, '#1f2544', lw * 0.85);
+        else if (TRAILS[idx % TRAILS.length].lights) f._lights(a.pts, a.dir, lw, a.id);
         else f._tube(a.pts, a.dir, f._trailCol(a), lw);
       }
     } else {
