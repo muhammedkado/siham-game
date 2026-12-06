@@ -10,6 +10,7 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* ignore */ } };
   let q = null;
   try { q = new URLSearchParams(location.search).get('holiday'); } catch (e) { q = null; }
+  if (q === '1' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) q = null;   // ?holiday=1 للتجربة على جهاز المطوّر بس، مش عالموقع الحقيقي
   const season = () => { if (q === '1') return true; if (q === '0') return false; const n = new Date(); return n >= START && n < END; };
   const on = () => season() && !st.off;
   const daysLeft = () => Math.max(1, Math.ceil((END - new Date()) / 864e5));

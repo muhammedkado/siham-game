@@ -1016,16 +1016,16 @@
       ctx.strokeStyle = '#1d3b2a'; ctx.lineWidth = lw * 0.55; strokePoly(ctx, pts);
       // لمبة كل نص خانة على طول السلك
       let k = 0;
-      const ga = ctx.globalAlpha;
+      const ga = ctx.globalAlpha, big = this.arrows.length >= 120;   // رقعة كبيرة: لمبة بكل خانة وبلا هالة، كي يضل الرسم خفيف عالموبايل
       for (let i = 0; i < pts.length - 1; i++) {
-        const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], L = Math.hypot(x1 - x0, y1 - y0), m = Math.max(1, Math.round(L / 0.5));
+        const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], L = Math.hypot(x1 - x0, y1 - y0), m = Math.max(1, Math.round(L / (big ? 1 : 0.5)));
         for (let j = i ? 1 : 0; j <= m; j++) {
           if (i === pts.length - 2 && j === m) break;   // آخر نقطة للرأس
           const u = j / m, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u, c = BULBS[(id * 3 + k) % BULBS.length];
           const lit = ((k + Math.floor(t * 2.2 + id * 0.7)) % 3) !== 0;
-          if (lit) { ctx.globalAlpha = ga * 0.35; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, lw * 1.7, 0, 7); ctx.fill(); ctx.globalAlpha = ga; }
+          if (lit && !big) { ctx.globalAlpha = ga * 0.35; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, lw * 1.7, 0, 7); ctx.fill(); ctx.globalAlpha = ga; }
           ctx.fillStyle = lit ? c : edgeOf(c); ctx.beginPath(); ctx.ellipse(x, y, lw * 0.72, lw * 0.9, 0, 0, 7); ctx.fill();
-          if (lit) { ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(x - lw * 0.22, y - lw * 0.3, lw * 0.22, 0, 7); ctx.fill(); }
+          if (lit && !big) { ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(x - lw * 0.22, y - lw * 0.3, lw * 0.22, 0, 7); ctx.fill(); }
           k++;
         }
       }

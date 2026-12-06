@@ -612,7 +612,7 @@
     hideCoach(); hideNudge(true); closeModal(); setLensUI(false); clearFx();
     show('game');
     if (window.Holiday) Holiday.board(level.arrows.length);
-    engine.load(level, { hearts, zen, gift: G.mode !== 'daily' && !(G.mode === 'journey' && G.n < 5) });
+    engine.load(level, { hearts, zen, gift: G.mode !== 'daily' && G.mode !== 'zen' && !(G.mode === 'journey' && G.n < 5) });   // مو بالاسترخاء: كل رقعة استرخاء جديدة كانت بتدفع من جديد
     if (run) {
       engine.restore(run.st);
       G.usedChance = !!run.used; G.adHearts = run.adH || 0; G.coinHearts = run.coinH || 0;
@@ -1606,7 +1606,7 @@
     g.innerHTML = list.map((it, i) => {
       const own = S.own[kind].includes(i), on = S.eq[kind] === i, p = priceOf(kind, i);
       if (it.holiday && !own) return '';   // ستايل موسمي: ما بينباع، بيظهر بس لمين أخده
-      const btn = own && it.holiday && !on ? `<button class="sh-btn" data-eq="${i}">${t('equip')}</button><small class="sh-need">${esc(Holiday.T('present'))}</small>` : !own && kind === 'trail' && i >= MEDAL_TRAIL0 ? `<button class="sh-btn medal" disabled>🏅 ${t('medalOnly')}</button>` : on ? `<button class="sh-btn on" disabled>${t('equipped')}</button>` : own ? `<button class="sh-btn" data-eq="${i}">${t('equip')}</button>` : `<button class="sh-btn buy ${p > S.coins ? 'poor' : ''}" data-buy="${i}">${icon('i-coin')} ${p}</button>${p > S.coins ? `<small class="sh-need">${t('notEnough').replace('{n}', p - S.coins)}</small>` : ''}`;
+      const btn = own && it.holiday && !on ? `<button class="sh-btn" data-eq="${i}">${t('equip')}</button><small class="sh-need">${esc(window.Holiday ? Holiday.T('present') : '')}</small>` : !own && kind === 'trail' && i >= MEDAL_TRAIL0 ? `<button class="sh-btn medal" disabled>🏅 ${t('medalOnly')}</button>` : on ? `<button class="sh-btn on" disabled>${t('equipped')}</button>` : own ? `<button class="sh-btn" data-eq="${i}">${t('equip')}</button>` : `<button class="sh-btn buy ${p > S.coins ? 'poor' : ''}" data-buy="${i}">${icon('i-coin')} ${p}</button>${p > S.coins ? `<small class="sh-need">${t('notEnough').replace('{n}', p - S.coins)}</small>` : ''}`;
       return `<div class="sh-card ${on ? 'on' : ''} ${own ? '' : 'locked'}"><canvas data-i="${i}"></canvas><b>${esc(it.name[S.set.lang])}</b>${btn}</div>`;
     }).join('');
     g.querySelectorAll('[data-eq]').forEach(b => b.addEventListener('click', () => { Sound.click(); S.eq[kind] = +b.dataset.eq; save(); applyStyle(); renderShop(); }));
