@@ -58,15 +58,21 @@
         return { id: a.id, cells: a.cells, dir: a.dir, pts, alive: true, busy: false, cols: a.cells.map(c => level.color[c] || '#8890a0'),
           kind: a.kind || null, lit: false, fuse: 0, boom: false };
       });
-      if (!level.art && !level.gem && (!opts || opts.gift !== false) && root.Holiday && root.Holiday.season()) { // ثيم رأس السنة: سهم واحد بيصير هدية (مش باليومي ولا قبل المرحلة 5)
-        const ids = new Set(root.Holiday.giftIds(this.arrows, W, H));
-        for (const a of this.arrows) if (ids.has(a.id)) a.kind = 'gift';
-      }
       this.bombs = this.arrows.filter(a => a.kind === 'bomb');
       this.autoQ = []; this.zapN = 0;
       const sp = level.spec || {};
       this.fuseP = { K: sp.fuseK || 5, SL: sp.fuseSlack || 1.6, EX: sp.fuseExtra == null ? 4 : sp.fuseExtra };
       for (const a of this.arrows) for (const c of a.cells) this.occ[c] = a.id;
+      if (!level.art && !level.gem && (!opts || opts.gift !== false) && root.Holiday && root.Holiday.season()) { // ثيم رأس السنة: سهم واحد بيصير هدية (مش باليومي ولا قبل المرحلة 5)
+        // سهم وراه 3–15 سهم: مش ببلاش من أول حركة، ومش مدفون بآخر الرقعة. وإلا الأقرب لهالمدى
+        let best = -1, bestD = Infinity, tries = 0;
+        for (const id of root.Holiday.giftIds(this.arrows, W, H)) {
+          const k = this._ancestors(this.arrows[id]).size, d = k < 3 ? 3 - k : k > 15 ? k - 15 : 0;
+          if (d < bestD) { bestD = d; best = id; }
+          if (!d || ++tries >= 60) break;
+        }
+        if (best >= 0) this.arrows[best].kind = 'gift';
+      }
       this.reveal = new Float32Array(W * H);
       this.target = new Float32Array(W * H);
       for (let i = 0; i < W * H; i++) {
@@ -1012,10 +1018,10 @@
       this._artHead(pts[pts.length - 1], dir, bw * 1.18, (ew - bw) / 2, c.b, c.e);
     }
     /** شريطة ذهبية على طول سهم الهدية */
-    _ribbon(pts, lw) {
+    _ribbon(pts, lw, col) {
       if (pts.length < 2) return;
       const ctx = this.ctx; ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#FFD166'; ctx.lineWidth = lw * 0.35; strokePoly(ctx, pts.slice(0, -1).concat([pts[pts.length - 1]])); ctx.restore();
+      ctx.strokeStyle = col || '#FFD166'; ctx.lineWidth = lw * 0.35; strokePoly(ctx, pts.slice(0, -1).concat([pts[pts.length - 1]])); ctx.restore();
     }
     /** ستايل «أضواء الزينة»: سلك أخضر غامق عليه لمبات ملوّنة بتضوي وبتطفي، والرأس نجمة ذهبية */
     _lights(pts, dir, lw, id) {
@@ -1023,7 +1029,7 @@
       if (pts.length === 1) { const [dx, dy] = DIRS[dir]; pts = [[pts[0][0] - dx * 0.3, pts[0][1] - dy * 0.3], pts[0]]; }
       const dark = darkOf(this.theme && (this.theme.cell || this.theme.bg));
       const cs = this.view ? this.view.s : 40, n = this.arrows ? this.arrows.length : 0;
-      const dense = cs < 16 || n >= 40, step = cs < 16 ? 2 : 1;   // رقعة كثيفة: بلا هالة ولا لمعة، وعالخانات الصغيرة كتير لمبة كل خانتين
+      const dense = cs < 16 || n >= 40, step = cs < 16 ? 2 : 1, roomy = !dense && cs >= 20, bs = roomy ? 1.3 : 1;   // رقعة مرتاحة: لمبات أكبر بهالة خفيفة   // رقعة كثيفة: بلا هالة ولا لمعة، وعالخانات الصغيرة كتير لمبة كل خانتين
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       // السلك: غامق عالفاتح، فاتح عالغامق (عالغامق كان 1.23:1 وما بيبيّن)
       ctx.strokeStyle = dark ? '#A8C5B4' : '#1d3b2a'; ctx.lineWidth = lw; strokePoly(ctx, pts);
@@ -1038,8 +1044,8 @@
           if (kk % step) continue;
           const u = j / m, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u, c = BULBS[(id * 3 + kk) % BULBS.length];
           const lit = ((kk + Math.floor(t * 2.2 + id * 0.7)) % 3) !== 0;   // نفس اللون، بس أغمق لما تطفي
-          if (lit && dark && !dense) { ctx.globalAlpha = ga * 0.25; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, lw * 1.1, 0, 7); ctx.fill(); ctx.globalAlpha = ga; }
-          ctx.fillStyle = lit ? c : edgeOf(c); ctx.beginPath(); ctx.ellipse(x, y, lw * 0.6, lw * 0.75, 0, 0, 7); ctx.fill();
+          if (lit && (dark || roomy) && !dense) { ctx.globalAlpha = ga * (dark ? 0.25 : 0.18); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, lw * 1.1, 0, 7); ctx.fill(); ctx.globalAlpha = ga; }
+          ctx.fillStyle = lit ? c : edgeOf(c); ctx.beginPath(); ctx.ellipse(x, y, lw * 0.6 * bs, lw * 0.75 * bs, 0, 0, 7); ctx.fill();
           if (lit && !dense) { ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(x - lw * 0.18, y - lw * 0.25, lw * 0.17, 0, 7); ctx.fill(); }
         }
       }
@@ -1078,7 +1084,7 @@
       ctx.globalAlpha = ga * 0.8; ctx.lineWidth = lw * 0.48; for (const g of groups.values()) { ctx.strokeStyle = g.c.h; ctx.stroke(g.p); }
       ctx.globalAlpha = ga;
       for (const [a, c] of heads) { if (!c) { this._lights(a.pts, a.dir, lw, a.id); continue; } this._artHead(a.pts[a.pts.length - 1], a.dir, bw * 1.18, (ew - bw) / 2, c.b, c.e); }
-      if (!T.lights) for (const a of gifts) this._ribbon(a.pts, lw);
+      for (const a of gifts) this._ribbon(a.pts, lw, T.lights ? '#C81E3A' : '#FFD166');   // بستايل الأضواء: شريطة حمرا حتى تبيّن بين الرؤوس الذهبية
       for (const a of kinds) {
         const c = this._kindCol(a);
         if (a.kind === 'bolt' || (a.lit && !a.boom)) { ctx.strokeStyle = a.kind === 'bolt' ? BOLT_GLOW : c.b; ctx.globalAlpha = ga * 0.34; ctx.lineWidth = ew * 2.2; strokePoly(ctx, a.pts.length > 1 ? a.pts : [a.pts[0], a.pts[0]]); ctx.globalAlpha = ga; }

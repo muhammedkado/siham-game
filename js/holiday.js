@@ -27,6 +27,7 @@
       settingSub: 'ثلج وأضواء وخلفيات احتفالية حتى 10 يناير',
       gift: 'سهم الهدية',
       giftTip: 'حرّر سهم الهدية 🎁 لتحصل على عملات!',
+      giftDesc: 'السهم الذي يحمل علبة هدية 🎁: حرّره لتربح 5 عملات! هدية واحدة في كل مرحلة، حتى 10 يناير.',
       present: '🎄 هدية رأس السنة',
       off: 'إيقاف الزينة',
     },
@@ -39,6 +40,7 @@
       settingSub: 'Snow, lights and festive backgrounds until 10 Jan',
       gift: 'Gift Arrow',
       giftTip: 'Clear the gift arrow 🎁 to win coins!',
+      giftDesc: 'The arrow with a gift box 🎁: clear it to win 5 coins! One gift per level, until 10 Jan.',
       present: '🎄 New Year gift',
       off: 'Turn off decorations',
     },
@@ -46,15 +48,14 @@
   const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'ar');
   const T = k => TXT[lang()][k];
 
-  /** أي سهم بيصير هدية: ثابت لنفس المرحلة حتى لو رجع اللاعب */
+  /** المرشّحين لسهم الهدية بترتيب ثابت لنفس المرحلة (المحرّك بياخد أول واحد وراه 3–15 سهم) */
   function giftIds(arrows, W, H) {
     if (!season()) return [];   // الهدايا بتضل حتى لو اللاعب طفى الزينة (هي عملات، مش مؤثرات)
     const plain = arrows.filter(a => !a.kind);
-    const n = plain.length >= 12 ? 1 : 0;   // سهم هدية واحد بس بالمرحلة
-    if (!n) return [];
+    if (plain.length < 12) return [];
     let h = (W * 131 + H * 7 + arrows.length) | 0;
     const score = a => { h = (Math.imul(h ^ (a.cells[0] + 1), 2654435761) + a.id) | 0; return h >>> 0; };
-    return plain.map(a => [score(a), a.id]).sort((x, y) => x[0] - y[0]).slice(0, n).map(x => x[1]);
+    return plain.map(a => [score(a), a.id]).sort((x, y) => x[0] - y[0]).map(x => x[1]);   // ترتيب ثابت؛ المحرّك بيختار منهم سهم واحد
   }
 
   // ——— المؤثرات ———

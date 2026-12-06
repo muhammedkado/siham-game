@@ -497,8 +497,8 @@
       const gsig = info.gift && G.level ? runSig(G.level) : '';
       if (info.gift && !(S.nyG || []).includes(gsig)) { // سهم الهدية (ثيم رأس السنة): عملات فورية، مرة وحدة لكل مرحلة (الإعادة ما بتعطي كمان)
         S.nyG = (S.nyG || []).concat(gsig).slice(-400);
-        S.coins += HOLI_GIFT; save(); Sound.coins();
-        floater(`<b dir="ltr">🎁 +${HOLI_GIFT}</b><small>${esc(S.seen.nyGift ? Holiday.T('gift') : Holiday.T('giftTip'))}</small>`, 't3 gift');
+        S.coins += HOLI_GIFT; G.giftCoins = (G.giftCoins || 0) + HOLI_GIFT; save(); Sound.coins();
+        floater(`<span class="fl-emo">🎁</span><b dir="ltr">+${HOLI_GIFT}</b><small>${esc(S.seen.nyGift ? Holiday.T('gift') : Holiday.T('giftTip'))}</small>`, 't3 gift');
         S.seen.nyGift = 1;
       }
       Music.setProgress(1 - left / total);
@@ -603,7 +603,7 @@
   function launch(level, hearts, zen, run) {
     if (run && run.sig !== runSig(level)) { runClear(runKey(run)); run = null; }
     G.level = level; G.usedChance = false; G.combo = 0;
-    G.streak = 0; G.best = 0; G.miss = 0; G.nudge = 0; G.calmShown = false; G.adHearts = 0; G.coinHearts = 0; G.bonus = 0;
+    G.streak = 0; G.best = 0; G.miss = 0; G.nudge = 0; G.calmShown = false; G.adHearts = 0; G.coinHearts = 0; G.bonus = 0; G.giftCoins = 0;
     G.t0 = Date.now(); G.hidAt = 0; G.hintsUsed = 0; G.lensUsed = 0; G.misses = 0;
     G.bombsOut = 0; G.zapBest = 0; G.resumedDead = false;
     hearts = zen ? 0 : heartsFor(level.arrows.length);
@@ -655,6 +655,7 @@
   /** أول مرة بيشوف اللاعب سهم برق أو قنبلة: بطاقة تعريف قبل ما يبلّش (الوقت ما بينحسب وهي مفتوحة) */
   function newElements(level) {
     const kinds = ['bolt', 'bomb'].filter(k => !S.seen[k] && level.arrows.some(a => a.kind === k));
+    if (window.Holiday && !S.seen.nyGiftCard && engine.arrows.some(a => a.kind === 'gift')) kinds.push('gift');   // سهم الهدية: بطاقة تعريف أول مرة
     const next = () => {
       const k = kinds.shift();
       if (!k) {
@@ -662,6 +663,12 @@
         if (level.spec.intro === 'bolt') setTimeout(() => { if (engine.L === level) coach(t('coachBolt')); }, 300);
         if (level.spec.intro === 'bomb') setTimeout(() => { if (engine.L === level) { coach(t('coachBomb')); guideBomb(); } }, 300);
         return;
+      }
+      if (k === 'gift') {
+        modal(`<span class="ne-tag">${t('newEl')}</span><div class="ne-ic ny-gift-ic">🎁</div><h3>${esc(Holiday.T('gift'))}</h3><p>${esc(Holiday.T('giftDesc'))}</p>
+        <div class="m-actions"><button class="btn primary" data-a="ok">${t('letsGo')}</button></div>`,
+        { ok: () => { S.seen.nyGiftCard = 1; save(); closeModal(); next(); } }, { locked: true, cls: ' newel' });
+        Sound.reward(); return;
       }
       const ic = k === 'bolt'
         ? '<div class="ne-ic bolt"><svg viewBox="0 0 24 24"><path d="M13.5 1.5L4 13.5h6.5L9.5 22.5 20 9.5h-6.8z" fill="#fff" stroke="#b97500" stroke-width="1.2" stroke-linejoin="round"/></svg></div>'
@@ -727,7 +734,7 @@
     el.innerHTML = it.html;
     $('fx').appendChild(el);
     setTimeout(() => el.remove(), 1900);
-    FX.timer = setTimeout(nextFloater, 720);
+    FX.timer = setTimeout(nextFloater, / gift$/.test(it.cls || '') ? 1250 : 720);   // رسالة الهدية بتضل أطول
   }
   function clearFx() {
     FX.queue = []; clearTimeout(FX.timer); FX.timer = 0; $('fx').innerHTML = '';
@@ -959,8 +966,9 @@
     const newScore = !!rk && !!prev && score > prev.s, newTime = !!rk && !!prev && ms < prev.t;
     if (rk) S.rec[rk] = { s: Math.max(score, prev ? prev.s : 0), t: Math.min(ms, prev ? prev.t : ms) };
     if (!firstClear && G.mode !== 'daily' && (newScore || newTime)) earn.push([t('cRecord'), ECON.record]);
+    if (G.giftCoins && window.Holiday) earn.push(['🎁 ' + Holiday.T('gift'), G.giftCoins]);   // انحسبت وقت طلع السهم، هون بس منعرضها
     const coinsWon = earn.reduce((a, e) => a + e[1], 0);
-    S.coins += coinsWon;
+    S.coins += coinsWon - (G.giftCoins || 0);
     save(); updateTools();
     medalWin(ms);
     const newMedals = medalCheck();
