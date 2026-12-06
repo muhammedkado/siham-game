@@ -16,8 +16,10 @@
   const BOLT_C = { b: '#fffdf2', e: '#f59e0b', h: '#ffffff' }, BOLT_GLOW = '#ffc400', BOLT_INK = '#f59e0b';
   const BOMB_C = { b: '#5b5f7a', e: '#23253a', h: '#b9bdd6' }, BOMB_LIT = { b: '#be123c', e: '#4c0519', h: '#ffb3c1' };
   const BOMB_HOT = { b: '#ff5a6e', e: '#7f1028', h: '#ffe4e8' }, BURNT_C = { b: '#8d91a3', e: '#4a4d5c', h: '#c9ccd8' };
-  // سهم الهدية (ثيم رأس السنة، js/holiday.js): أحمر بشريطة ذهبية، بيعطي عملات لما يطلع
-  const GIFT_C = { b: '#e63946', e: '#7a1020', h: '#ffd1d6' };
+  // سهم الهدية (ثيم رأس السنة، js/holiday.js): بلونه العادي + شريطة ذهبية وعلبة ذهبية عالذيل (الأحمر = خطر باللعبة)
+  const isGift = a => a.kind === 'gift', realKind = a => a.kind && a.kind !== 'gift';
+  const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+  const darkOf = c => { const m = /#([0-9a-f]{6})/i.exec(c || ''); if (!m) return false; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) < 90; };
   const BULBS = ['#ff4d6d', '#ffd166', '#06d6a0', '#4cc9f0', '#c77dff'];
   const BOLT_GLYPH = [[13.5, 1.5], [4, 13.5], [10.5, 13.5], [9.5, 22.5], [20, 9.5], [13.2, 9.5]];
 
@@ -56,7 +58,7 @@
         return { id: a.id, cells: a.cells, dir: a.dir, pts, alive: true, busy: false, cols: a.cells.map(c => level.color[c] || '#8890a0'),
           kind: a.kind || null, lit: false, fuse: 0, boom: false };
       });
-      if (!level.art && !level.gem && (!opts || opts.gift !== false) && root.Holiday && root.Holiday.on()) { // ثيم رأس السنة: سهم واحد بيصير هدية (مش باليومي ولا قبل المرحلة 5)
+      if (!level.art && !level.gem && (!opts || opts.gift !== false) && root.Holiday && root.Holiday.season()) { // ثيم رأس السنة: سهم واحد بيصير هدية (مش باليومي ولا قبل المرحلة 5)
         const ids = new Set(root.Holiday.giftIds(this.arrows, W, H));
         for (const a of this.arrows) if (ids.has(a.id)) a.kind = 'gift';
       }
@@ -662,7 +664,7 @@
       else for (const a of this.arrows) {
         if (!a.alive || animIds.has(a.id)) continue;
         let col = th.ink, w = lw;
-        if (a.kind) { col = a.kind === 'bolt' ? BOLT_INK : this._kindCol(a).b; w = lw * 1.5; }
+        if (realKind(a)) { col = a.kind === 'bolt' ? BOLT_INK : this._kindCol(a).b; w = lw * 1.5; }
         if (this.flash.has(a.id)) col = th.danger;
         if (this.trace === a.id) { col = th.accent; w = lw * 1.6; }
         if (this.hint && this.hint.id === a.id) {
@@ -673,6 +675,7 @@
         if (this.lens && this.lens.block && this.lens.block.id === a.id) col = th.danger;
         if (this.lens && this.lens.id === a.id) col = this.lens.block ? th.danger : th.ok;
         this._arrow(a.pts, a.dir, col, w);
+        if (isGift(a) && col === th.ink) this._ribbon(a.pts, lw);
       }
       // الأسهم المتحركة
       for (const an of this.anims) {
@@ -706,7 +709,7 @@
         }
         const col = an.type === 'bump' && this.flash.has(an.a.id) ? th.danger : (hc || th.ink);
         const sub = subPath(an.E, u, u + an.n);
-        const kc = an.a.kind ? this._kindCol(an.a) : null;
+        const kc = realKind(an.a) ? this._kindCol(an.a) : null;
         if (this.trail) {
           if (col === th.ink && !kc && TRAILS[this.trail % TRAILS.length].lights) this._lights(sub, an.a.dir, lw, an.a.id);
           else {
@@ -866,7 +869,6 @@
     // ——— العناصر الخاصة: اللون والعلامات ———
     _kindCol(a) {
       if (a.kind === 'bolt') return BOLT_C;
-      if (a.kind === 'gift') return GIFT_C;
       if (a.boom) return BURNT_C;
       if (!a.lit) return BOMB_C;
       return a.fuse <= 3 && Math.sin(this.time * 9) > 0 ? BOMB_HOT : BOMB_LIT;
@@ -952,13 +954,14 @@
         const x = v.ox + (this._sh || 0) + q[0] * v.s, y = v.oy + q[1] * v.s;
         if (x < -30 || y < -30 || x > this.cw + 30 || y > this.ch + 30) continue;
         if (a.kind === 'gift') { // علبة هدية صغيرة بشريطة وفيونكة على ذيل السهم
-          const r = clamp(v.s * 0.38, 7, 12), bob = Math.sin(this.time * 3 + a.id) * r * 0.08;
-          ctx.save(); ctx.translate(x, y + bob);
+          // علبة ذهبية بشريطة حمرا: شكل + لون، بتنلقى حتى عالرقع الصعبة ولعيون عمى الألوان. بتتمايل 2° بس
+          const r = clamp(v.s * 0.46, 9, 14), rot = RM ? 0 : Math.sin(this.time * Math.PI + a.id) * 0.035;
+          ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
           ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, r * 0.95, r * 0.85, r * 0.22, 0, 0, 7); ctx.fill();
-          ctx.fillStyle = '#e63946'; ctx.strokeStyle = '#7a1020'; ctx.lineWidth = 1.3;
+          ctx.fillStyle = '#F2B705'; ctx.strokeStyle = '#8A5A00'; ctx.lineWidth = 1.5;
           ctx.beginPath(); ctx.rect(-r * 0.8, -r * 0.45, r * 1.6, r * 1.3); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#ff6b7a'; ctx.beginPath(); ctx.rect(-r * 0.9, -r * 0.75, r * 1.8, r * 0.4); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#ffd166'; ctx.fillRect(-r * 0.16, -r * 0.75, r * 0.32, r * 1.6);
+          ctx.fillStyle = '#FFCB3D'; ctx.beginPath(); ctx.rect(-r * 0.9, -r * 0.75, r * 1.8, r * 0.4); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#C81E3A'; ctx.fillRect(-r * 0.16, -r * 0.75, r * 0.32, r * 1.6); ctx.fillRect(-r * 0.8, r * 0.05, r * 1.6, r * 0.26);
           ctx.beginPath(); ctx.ellipse(-r * 0.32, -r * 0.92, r * 0.3, r * 0.2, -0.5, 0, 7); ctx.ellipse(r * 0.32, -r * 0.92, r * 0.3, r * 0.2, 0.5, 0, 7); ctx.fill();
           ctx.restore();
           continue;
@@ -1008,38 +1011,45 @@
       ctx.save(); ctx.globalAlpha *= 0.8; ctx.strokeStyle = c.h; ctx.lineWidth = lw * 0.48; strokePoly(ctx, pts); ctx.restore();
       this._artHead(pts[pts.length - 1], dir, bw * 1.18, (ew - bw) / 2, c.b, c.e);
     }
+    /** شريطة ذهبية على طول سهم الهدية */
+    _ribbon(pts, lw) {
+      if (pts.length < 2) return;
+      const ctx = this.ctx; ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#FFD166'; ctx.lineWidth = lw * 0.35; strokePoly(ctx, pts.slice(0, -1).concat([pts[pts.length - 1]])); ctx.restore();
+    }
     /** ستايل «أضواء الزينة»: سلك أخضر غامق عليه لمبات ملوّنة بتضوي وبتطفي، والرأس نجمة ذهبية */
     _lights(pts, dir, lw, id) {
-      const ctx = this.ctx, t = this.time || 0;
+      const ctx = this.ctx, t = RM ? 0 : (this.time || 0);
       if (pts.length === 1) { const [dx, dy] = DIRS[dir]; pts = [[pts[0][0] - dx * 0.3, pts[0][1] - dy * 0.3], pts[0]]; }
+      const dark = darkOf(this.theme && (this.theme.cell || this.theme.bg));
+      const cs = this.view ? this.view.s : 40, n = this.arrows ? this.arrows.length : 0;
+      const dense = cs < 16 || n >= 40, step = cs < 16 ? 2 : 1;   // رقعة كثيفة: بلا هالة ولا لمعة، وعالخانات الصغيرة كتير لمبة كل خانتين
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#1d3b2a'; ctx.lineWidth = lw * 0.55; strokePoly(ctx, pts);
-      // لمبة كل نص خانة على طول السلك
+      // السلك: غامق عالفاتح، فاتح عالغامق (عالغامق كان 1.23:1 وما بيبيّن)
+      ctx.strokeStyle = dark ? '#A8C5B4' : '#1d3b2a'; ctx.lineWidth = lw; strokePoly(ctx, pts);
+      // لمبة بنص كل خانة
       let k = 0;
-      const ga = ctx.globalAlpha, big = this.arrows.length >= 120;   // رقعة كبيرة: لمبة بكل خانة وبلا هالة، كي يضل الرسم خفيف عالموبايل
+      const ga = ctx.globalAlpha;
       for (let i = 0; i < pts.length - 1; i++) {
-        const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], L = Math.hypot(x1 - x0, y1 - y0), m = Math.max(1, Math.round(L / (big ? 1 : 0.5)));
+        const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], L = Math.hypot(x1 - x0, y1 - y0), m = Math.max(1, Math.round(L));
         for (let j = i ? 1 : 0; j <= m; j++) {
           if (i === pts.length - 2 && j === m) break;   // آخر نقطة للرأس
-          const u = j / m, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u, c = BULBS[(id * 3 + k) % BULBS.length];
-          const lit = ((k + Math.floor(t * 2.2 + id * 0.7)) % 3) !== 0;
-          if (lit && !big) { ctx.globalAlpha = ga * 0.35; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, lw * 1.7, 0, 7); ctx.fill(); ctx.globalAlpha = ga; }
-          ctx.fillStyle = lit ? c : edgeOf(c); ctx.beginPath(); ctx.ellipse(x, y, lw * 0.72, lw * 0.9, 0, 0, 7); ctx.fill();
-          if (lit && !big) { ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(x - lw * 0.22, y - lw * 0.3, lw * 0.22, 0, 7); ctx.fill(); }
-          k++;
+          const kk = k++;
+          if (kk % step) continue;
+          const u = j / m, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u, c = BULBS[(id * 3 + kk) % BULBS.length];
+          const lit = ((kk + Math.floor(t * 2.2 + id * 0.7)) % 3) !== 0;   // نفس اللون، بس أغمق لما تطفي
+          if (lit && dark && !dense) { ctx.globalAlpha = ga * 0.25; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, lw * 1.1, 0, 7); ctx.fill(); ctx.globalAlpha = ga; }
+          ctx.fillStyle = lit ? c : edgeOf(c); ctx.beginPath(); ctx.ellipse(x, y, lw * 0.6, lw * 0.75, 0, 0, 7); ctx.fill();
+          if (lit && !dense) { ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(x - lw * 0.18, y - lw * 0.25, lw * 0.17, 0, 7); ctx.fill(); }
         }
       }
-      // الرأس: نجمة ذهبية بتلمع
-      const [hx, hy] = pts[pts.length - 1], [dx, dy] = DIRS[dir], R = lw * 2.1 * (1 + 0.08 * Math.sin(t * 5 + id)), a0 = Math.atan2(dy, dx);
-      ctx.globalAlpha = ga * 0.3; ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(hx, hy, R * 1.5, 0, 7); ctx.fill(); ctx.globalAlpha = ga;
-      ctx.beginPath();
-      for (let s = 0; s < 10; s++) { const r = s % 2 ? R * 0.45 : R, an = a0 + s * Math.PI / 5; ctx.lineTo(hx + Math.cos(an) * r, hy + Math.sin(an) * r); }
-      ctx.closePath(); ctx.fillStyle = '#ffc93c'; ctx.fill(); ctx.strokeStyle = '#a86a00'; ctx.lineWidth = lw * 0.18; ctx.stroke();
+      // الرأس: نفس راس السهم العادي (بيورجي الاتجاه) بالذهبي، وما بيلمع
+      this._artHead(pts[pts.length - 1], dir, lw * 1.5 * 1.18, (lw * 2.25 - lw * 1.5) / 2, '#FFC93C', '#A86A00');
     }
     _trailArrows(lw, animIds, pulse) {
       const ctx = this.ctx, th = this.theme, ln = this.lens, T = TRAILS[this.trail % TRAILS.length];
       const bw = lw * 1.5, ew = lw * 2.25;
-      const groups = new Map(), heads = [], special = [], kinds = [];
+      const groups = new Map(), heads = [], special = [], kinds = [], gifts = [];
       for (const a of this.arrows) {
         if (!a.alive || animIds.has(a.id)) continue;
         let col = null;
@@ -1048,7 +1058,8 @@
         if (ln && ln.block && ln.block.id === a.id) col = th.danger;
         if (ln && ln.id === a.id) col = ln.block ? th.danger : th.ok;
         if (col) { special.push([a, col]); continue; }
-        if (a.kind) { kinds.push(a); continue; }
+        if (realKind(a)) { kinds.push(a); continue; }
+        if (isGift(a)) gifts.push(a);
         if (T.lights) { heads.push([a, null]); continue; }
         const c = this._trailCol(a), k = c.b + c.e + c.h;
         let g = groups.get(k);
@@ -1067,6 +1078,7 @@
       ctx.globalAlpha = ga * 0.8; ctx.lineWidth = lw * 0.48; for (const g of groups.values()) { ctx.strokeStyle = g.c.h; ctx.stroke(g.p); }
       ctx.globalAlpha = ga;
       for (const [a, c] of heads) { if (!c) { this._lights(a.pts, a.dir, lw, a.id); continue; } this._artHead(a.pts[a.pts.length - 1], a.dir, bw * 1.18, (ew - bw) / 2, c.b, c.e); }
+      if (!T.lights) for (const a of gifts) this._ribbon(a.pts, lw);
       for (const a of kinds) {
         const c = this._kindCol(a);
         if (a.kind === 'bolt' || (a.lit && !a.boom)) { ctx.strokeStyle = a.kind === 'bolt' ? BOLT_GLOW : c.b; ctx.globalAlpha = ga * 0.34; ctx.lineWidth = ew * 2.2; strokePoly(ctx, a.pts.length > 1 ? a.pts : [a.pts[0], a.pts[0]]); ctx.globalAlpha = ga; }

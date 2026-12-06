@@ -1062,6 +1062,7 @@
   // زر الرجوع في أندرويد: يعيد true إذا عالجه التطبيق
   let lastBack = 0;
   window.__onBack = function () {
+    const ny = document.querySelector('.ny-modal:not(.out)'); if (ny) { ny.querySelector('.btn').click(); return true; }   // إشعار رأس السنة: Back بيسكّره
     if (modalOpen) { if (!modalOpen.locked) closeModal(); return true; }
     if (current === 'game') { confirmQuit(); return true; }
     if (current !== 'home') { show('home'); return true; }
@@ -1603,12 +1604,15 @@
       return;
     }
     const kind = shopTab, list = kind === 'trail' ? window.ArrowTrails : window.ArrowSkins.map(n => ({ name: n }));
-    g.innerHTML = list.map((it, i) => {
+    const holiNow = !!(window.Holiday && Holiday.season());
+    const cards = list.map((it, i) => {
       const own = S.own[kind].includes(i), on = S.eq[kind] === i, p = priceOf(kind, i);
       if (it.holiday && !own) return '';   // ستايل موسمي: ما بينباع، بيظهر بس لمين أخده
       const btn = own && it.holiday && !on ? `<button class="sh-btn" data-eq="${i}">${t('equip')}</button><small class="sh-need">${esc(window.Holiday ? Holiday.T('present') : '')}</small>` : !own && kind === 'trail' && i >= MEDAL_TRAIL0 ? `<button class="sh-btn medal" disabled>🏅 ${t('medalOnly')}</button>` : on ? `<button class="sh-btn on" disabled>${t('equipped')}</button>` : own ? `<button class="sh-btn" data-eq="${i}">${t('equip')}</button>` : `<button class="sh-btn buy ${p > S.coins ? 'poor' : ''}" data-buy="${i}">${icon('i-coin')} ${p}</button>${p > S.coins ? `<small class="sh-need">${t('notEnough').replace('{n}', p - S.coins)}</small>` : ''}`;
-      return `<div class="sh-card ${on ? 'on' : ''} ${own ? '' : 'locked'}"><canvas data-i="${i}"></canvas><b>${esc(it.name[S.set.lang])}</b>${btn}</div>`;
-    }).join('');
+      return `<div class="sh-card ${on ? 'on' : ''} ${own ? '' : 'locked'}">${it.holiday && holiNow ? `<i class="ny-new">${t('newBadge')}</i>` : ''}<canvas data-i="${i}"></canvas><b>${esc(it.name[S.set.lang])}</b>${btn}</div>`;
+    });
+    // بموسم رأس السنة: ستايل العيد أول وحدة بالقائمة
+    g.innerHTML = (holiNow ? list.map((it, i) => it.holiday ? cards[i] : '').concat(list.map((it, i) => it.holiday ? '' : cards[i])) : cards).join('');
     g.querySelectorAll('[data-eq]').forEach(b => b.addEventListener('click', () => { Sound.click(); S.eq[kind] = +b.dataset.eq; save(); applyStyle(); renderShop(); }));
     g.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => {
       const i = +b.dataset.buy, p = priceOf(kind, i);

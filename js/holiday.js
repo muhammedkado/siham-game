@@ -20,7 +20,7 @@
   const TXT = {
     ar: {
       title: 'أجواء رأس السنة 🎄',
-      body: 'ثلج وأضواء ملوّنة وسهم هدية يمنحك عملات! وأسهمك صار لها مظهر «أضواء الزينة» هديةً. هذه الأجواء مؤقتة وتنتهي في 10 يناير 2027.',
+      body: 'ثلج وأضواء ملوّنة وسهم هدية يمنحك عملات! وستايل «أضواء الزينة» هدية لك في المتجر. هذه الأجواء مؤقتة وتنتهي في 10 يناير 2027.',
       ok: 'هيا نحتفل',
       badge: d => { const n = d - 1; return '🎄 ' + (n <= 0 ? 'ينتهي اليوم' : n === 1 ? 'ينتهي غداً' : n === 2 ? 'ينتهي بعد يومين' : n <= 10 ? `ينتهي بعد ${n} أيام` : `ينتهي بعد ${n} يوماً`); },
       setting: 'أجواء رأس السنة',
@@ -32,7 +32,7 @@
     },
     en: {
       title: 'New Year Vibes 🎄',
-      body: 'Snow, colored lights and a gift arrow that gives coins! Plus the «Festive Lights» arrow style as a present. This theme is temporary and ends on 10 Jan 2027.',
+      body: 'Snow, colored lights and a gift arrow that gives coins! And the Festive Lights style is waiting in the shop as a present. This theme is temporary and ends on 10 Jan 2027.',
       ok: 'Let’s go!',
       badge: d => { const n = d - 1; return '🎄 ' + (n <= 0 ? 'Ends today' : n === 1 ? 'Ends tomorrow' : `Ends in ${n} days`); },
       setting: 'New Year theme',
@@ -48,7 +48,7 @@
 
   /** أي سهم بيصير هدية: ثابت لنفس المرحلة حتى لو رجع اللاعب */
   function giftIds(arrows, W, H) {
-    if (!on()) return [];
+    if (!season()) return [];   // الهدايا بتضل حتى لو اللاعب طفى الزينة (هي عملات، مش مؤثرات)
     const plain = arrows.filter(a => !a.kind);
     const n = plain.length >= 12 ? 1 : 0;   // سهم هدية واحد بس بالمرحلة
     if (!n) return [];
@@ -86,7 +86,7 @@
     // باللعب: ثلج خفيف وبطيء، وما في ثلج أبداً عالرقع الكبيرة (40 سهم وفوق) حتى ما يلهي ولا يتقّل
     const playing = sc === 'game', n = playing ? (arrowsN >= 40 ? 0 : Math.min(lowEnd ? 9 : 18, flakes.length)) : flakes.length;
     const dark = document.body.dataset.theme === 'dark';
-    g.fillStyle = dark ? '#ffffff' : '#ffffff';
+    g.fillStyle = '#ffffff'; g.lineWidth = 1; g.strokeStyle = 'rgba(90,110,170,.35)';
     for (let i = 0; i < n; i++) {
       const f = flakes[i];
       f.y += (f.v * (playing ? 0.6 : 1) * dt) / H; f.w += dt * 1.2;
@@ -94,6 +94,7 @@
       const x = f.x * W + Math.sin(f.w) * 10, y = f.y * H;
       g.globalAlpha = f.a * (playing ? 0.55 : 1) * (dark ? 0.9 : 0.85);
       g.beginPath(); g.arc(x, y, f.r, 0, 6.283); g.fill();
+      if (!dark) g.stroke();   // حافة خفيفة: الأبيض لحاله ما بيبيّن عالخلفية الفاتحة
     }
     g.globalAlpha = 1;
   }
@@ -150,13 +151,15 @@
     if (document.querySelector('.ny-modal')) return;
     st.seen = 1; save();
     const w = document.createElement('div');
-    w.className = 'ny-modal'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
-    w.innerHTML = `<div class="ny-card"><div class="ny-art" aria-hidden="true"><span>🎄</span><span>❄️</span><span>🎁</span></div><h3></h3><p></p><small></small><button class="btn primary" type="button"></button><button class="ny-off" type="button"></button></div>`;
+    w.className = 'ny-modal'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'ny-title');
+    w.innerHTML = `<div class="ny-card"><div class="ny-art" aria-hidden="true"><span>🎄</span><span>❄️</span><span>🎁</span></div><h3 id="ny-title"></h3><p></p><small></small><button class="btn primary" type="button"></button><button class="ny-off" type="button"></button></div>`;
     w.querySelector('h3').textContent = T('title');
     w.querySelector('p').textContent = T('body');
     w.querySelector('small').textContent = T('badge')(daysLeft());
     const b = w.querySelector('button'); b.textContent = T('ok');
-    const close = () => { w.classList.add('out'); setTimeout(() => w.remove(), 220); };
+    const esc = e => { if (e.key === 'Escape') close(); };
+    const close = () => { document.removeEventListener('keydown', esc); w.classList.add('out'); setTimeout(() => w.remove(), 220); };
+    document.addEventListener('keydown', esc);
     b.addEventListener('click', close);
     const offB = w.querySelector('.ny-off');
     if (on()) { offB.textContent = T('off'); offB.addEventListener('click', () => { setOff(true); refresh(); close(); }); } else offB.remove(); w.addEventListener('click', e => { if (e.target === w) close(); });
