@@ -612,7 +612,7 @@
     hideCoach(); hideNudge(true); closeModal(); setLensUI(false); clearFx();
     show('game');
     if (window.Holiday) Holiday.board(level.arrows.length);
-    engine.load(level, { hearts, zen, gift: G.mode !== 'daily' && G.mode !== 'zen' && !(G.mode === 'journey' && G.n < 5) });   // مو بالاسترخاء: كل رقعة استرخاء جديدة كانت بتدفع من جديد
+    engine.load(level, { hearts, zen, gift: G.mode !== 'daily' && G.mode !== 'zen' && !(G.mode === 'journey' && G.n < 5) && !(S.nyG || []).includes(runSig(level)) });   // هدية أخدها قبل: ما منرجّع نعرض العلبة   // مو بالاسترخاء: كل رقعة استرخاء جديدة كانت بتدفع من جديد
     if (run) {
       engine.restore(run.st);
       G.usedChance = !!run.used; G.adHearts = run.adH || 0; G.coinHearts = run.coinH || 0;
