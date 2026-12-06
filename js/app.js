@@ -192,9 +192,11 @@
 
   // ——— الشاشات ———
   let current = 'home', prevScreen = 'home';
+  // صفحات شريط التنقل السفلي: التنقل بينها ما بيغيّر «رجوع» (بيرجع للمكان اللي جيت منه قبلها)
+  const TABS = ['levels', 'gallery', 'shop', 'ranks', 'medals'];
   function show(id) {
     if (id === 'back') id = prevScreen === 'settings' ? 'home' : prevScreen;
-    if (id !== current) prevScreen = current;
+    if (id !== current && !(TABS.includes(id) && TABS.includes(current))) prevScreen = current;
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
     current = id;
     if (id === 'home') renderHome();
@@ -211,6 +213,14 @@
     else { Music.stop(); idleStop(); }
     if (id === 'home') setTimeout(() => { maybeLogin(); setTimeout(maybeMedals, 250); setTimeout(maybeAskAccount, 900); setTimeout(maybeUpdate, 1500); }, 350);
   }
+  // نفس شريط التنقل تحت كل صفحة من صفحاته، والزر تبع الصفحة الحالية معلّم
+  { const nav = document.querySelector('#home .bottom-nav');
+    TABS.forEach(id => {
+      const n = nav.cloneNode(true), on = n.querySelector(`[data-go="${id}"]`);
+      n.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+      on.classList.add('on'); on.setAttribute('aria-current', 'page');
+      $(id).appendChild(n);
+    }); }
   document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { Sound.click(); show(b.dataset.go); }));
 
   function applyI18n() {
@@ -1105,7 +1115,7 @@
     // نقطة على زر المتجر إذا في شي بتقدر تشتريه
     let can = false;
     ['trail', 'skin'].forEach(k => (k === 'trail' ? TRAIL_PRICE : SKIN_PRICE).forEach((p, i) => { if (p && p <= S.coins && !S.own[k].includes(i)) can = true; }));
-    const d = $('shop-dot'); if (d) d.classList.toggle('hidden', !can);
+    document.querySelectorAll('.nav-shop .dot').forEach(d => d.classList.toggle('hidden', !can));
   }
   function countUp(el, n, ms) {
     if (!el) return;
@@ -1657,16 +1667,27 @@
   }
   const accLabel = () => { const u = CU(); return !u || u.anon ? t('guest') + ' · ' + t('saveProgress') : (u.email || 'Google'); };
   const totalScore = () => Object.values(S.rec || {}).reduce((a, r) => a + (r.s || 0), 0) + 50 * totalStars();
-  const SKIP = { set: 1, gifts: 1, ad: 1 };
+  const SKIP = { set: 1, gifts: 1, ad: 1, sync: 1, pend: 1, pt: 1 };
+  // العملات والتلميحات والعدسات والصناديق بتنقص لما تنصرف، فما بينفع ناخد الأكبر وقت الدمج
+  // (كان الصرف بلا إنترنت يرجع). منحفظ قيمها وقت آخر تزامن مع السحابة (S.sync، على الجهاز بس)،
+  // وبالدمج: قيمة السحابة + اللي تغيّر هون من بعد آخر تزامن.
+  // كل رفع بيحمل علامة (pt) منسجّلها قبل الإرسال (S.pend): إذا وصل الرفع وما وصلنا الرد (التطبيق تسكّر)،
+  // منعرف من العلامة إنو السحابة صارت متل هالنسخة، فما منخصم الصرف مرتين
+  const SPEND = ['coins', 'hints', 'lenses', 'chestReady'];
+  const syncOf = (o, u) => { const r = { u }; SPEND.forEach(k => { r[k] = o[k] || 0; }); return r; };
   const mx = (a, b) => { const r = Object.assign({}, a); for (const k in b || {}) r[k] = Math.max(r[k] || 0, b[k] || 0); return r; };
   const uni = (a, b) => [...new Set([...(a || []), ...(b || [])])].sort((x, y) => x - y);
   const newer = (a, b, k) => ((b && b[k]) || '') > ((a && a[k]) || '') ? b : a;
   /** دمج التقدم المحلي مع المحفوظ في السحابة: نأخذ الأفضل من الاثنين فلا يضيع شيء */
-  function mergeSave(a, b) {
+  function mergeSave(a, b, uid) {
     const o = Object.assign({}, b, a);
     o.level = Math.max(a.level || 1, b.level || 1);
     o.stars = mx(a.stars, b.stars); o.pics = mx(a.pics, b.pics); o.pack = mx(a.pack, b.pack);
     for (const k of ['coins', 'hints', 'lenses', 'chestReady', 'wins']) o[k] = Math.max(a[k] || 0, b[k] || 0);
+    // نفس الحساب تزامن من هالجهاز قبل: السحابة + فرق الجهاز (صرف أو ربح) — بدون تزامن سابق (حساب جديد هون) منضل على الأكبر
+    const pe = uid && b.pt ? (a.pend || []).find(x => x.k === b.pt && x.u === uid) : null;
+    const base = pe || (uid && a.sync && a.sync.u === uid ? a.sync : null);
+    if (base) for (const k of SPEND) o[k] = Math.max(0, (b[k] || 0) + (a[k] || 0) - (base[k] || 0));
     o.own = { trail: uni(a.own && a.own.trail, b.own && b.own.trail), skin: uni(a.own && a.own.skin, b.own && b.own.skin) };
     o.rec = Object.assign({}, b.rec);
     for (const k in a.rec || {}) { const x = a.rec[k], y = o.rec[k]; o.rec[k] = y ? { s: Math.max(x.s, y.s), t: Math.min(x.t, y.t) } : x; }
@@ -1674,6 +1695,7 @@
     o.today = a.today && b.today && a.today.d === b.today.d ? { d: a.today.d, n: Math.max(a.today.n, b.today.n) } : newer(a.today, b.today, 'd');
     o.wk = a.wk && b.wk && a.wk.id === b.wk.id ? { id: a.wk.id, s: Math.max(a.wk.s, b.wk.s) } : newer(a.wk, b.wk, 'id');
     o.seen = Object.assign({}, b.seen, a.seen);
+    if (a.nyG || b.nyG) o.nyG = [...new Set([...(b.nyG || []), ...(a.nyG || [])])].slice(-400);   // هدايا رأس السنة المأخوذة من أي جهاز: ما بتنعاد
     o.lvPic = Object.assign({}, b.lvPic, a.lvPic);
     o.med = mx(a.med, b.med); o.mp = Object.assign({}, b.mp, a.mp);
     for (const k in (b.mp || {})) if (typeof b.mp[k] === 'number' && typeof (a.mp || {})[k] === 'number') o.mp[k] = Math.max(a.mp[k], b.mp[k]);
@@ -1685,11 +1707,17 @@
     if (!CU() || navigator.onLine === false) return Promise.resolve();
     if (pushing) return pushing.then(() => cloudPush());
     const data = {}; for (const k in S) if (!SKIP[k]) data[k] = S[k];
+    const uid = CU().uid, tok = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    data.pt = tok;
+    S.pend = (S.pend || []).filter(x => x.u === uid).slice(-3).concat(Object.assign(syncOf(data, uid), { k: tok }));
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
     const who = { n: myName(), a: S.prof.a % AVATARS.length }, td = today(), dr = S.rec['d' + td], sc = totalScore();
     const md = medalPub();
     const pub = JSON.stringify([who, sc, S.level, S.wk, dr && dr.t, md]);
     pushing = (async () => {
       await Cloud.save(JSON.stringify(data));
+      // السحابة صارت متل هالنسخة: هي نقطة الأساس للدمج الجاي (بدون save() لحتى ما نعيد الرفع)
+      if (CU() && CU().uid === uid) { S.sync = syncOf(data, uid); S.pend = []; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } }
       if (pub !== lastPub) {
         const jobs = [];
         // الميداليات مع الصف العام؛ إذا القواعد القديمة رفضتها نرسل بدونها (وما نعيد المحاولة بهالجلسة)
@@ -1714,8 +1742,9 @@
       try {
         const raw = await Cloud.load();
         if (raw) {
-          const keep = { set: S.set, gifts: S.gifts, ad: S.ad };
-          S = Object.assign(mergeSave(S, JSON.parse(raw)), keep);
+          const keep = { set: S.set, gifts: S.gifts, ad: S.ad }, cloud = JSON.parse(raw);
+          S = Object.assign(mergeSave(S, cloud, u.uid), keep);
+          S.sync = syncOf(cloud, u.uid); S.pend = []; delete S.pt;   // دمجنا اللي بالسحابة: الفرق الباقي هو اللي لسا ما انرفع
           if (!S.own.trail.includes(S.eq.trail)) S.eq.trail = 1;
           if (!S.own.skin.includes(S.eq.skin)) S.eq.skin = 0;
           try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }

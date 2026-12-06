@@ -912,6 +912,9 @@ body[data-theme="dark"] .rk-row.top .rk-lv{background:rgba(255,255,255,.08)}
   #home.has-resume .mystery canvas,#home.has-resume .mystery-label{display:none}
   #home.has-resume .mystery{flex:1 1 auto;min-height:0;padding-bottom:10px}
 }
+/* البنر تحت بياكل ~50–65 نقطة من طول الشاشة: منشيل أيقونة الشعار (اسم «سهام» بيضل) لحتى ما تنضغط صورة اللوحة القادمة لحجم صغير */
+@media (max-height:800px){ #home .logo-mark{display:none} }
+@media (max-height:830px){ #home.has-resume .logo-mark{display:none} }
 
 /* ——— الرقعة على كامل الشاشة: الأزرار فوقها، فلما تكبّر ما بتنقص عند حافة وهمية ——— */
 #game .board-wrap{position:absolute;inset:0;margin:0;z-index:0}
@@ -929,3 +932,8 @@ body[data-theme="dark"] .rk-row.top .rk-lv{background:rgba(255,255,255,.08)}
 /* العدسة مفعّلة والرقعة مكبّرة: زر العدسة بيضل ظاهر (بتقدر تلغيها)، وباقي الأدوات مخفية */
 #game.focus.lens-on .tools{opacity:1;transform:none}
 #game.focus.lens-on #t-lens{opacity:1;pointer-events:auto}
+
+/* شريط التنقل السفلي ظاهر بصفحات المراحل/المعرض/المتجر/الصدارة/الميداليات، والصفحة الحالية معلّمة */
+.screen:not(#home)>.bottom-nav{flex:none;margin-top:8px}
+.bottom-nav button.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--ink);font-weight:800}
+body[data-theme="dark"] .bottom-nav button.on{background:color-mix(in srgb,var(--accent) 28%,transparent)}

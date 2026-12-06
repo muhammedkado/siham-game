@@ -58,3 +58,7 @@ body[data-theme="dark"] .ny-card small{color:#ff8fa3}
 /* رسالة «🎁 +5»: الإيموجي برّا النص الملوّن بالتدرّج (كان يطلع مربع برتقالي) */
 .floater .fl-emo{display:block;font-size:40px;line-height:1}
 .ne-ic.ny-gift-ic{font-size:46px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#ffe08a,#f2b705)}
+
+/* شاشات قصيرة (مع البنر تحت): الشارة أصغر، وتحت 580 بتختفي متل شريط الرتبة حتى ما تزقّ زر «العب» (الإشعار والإعدادات بيضلّوا) */
+@media (max-height:680px){#home .ny-badge{margin-top:2px;padding:3px 10px;font-size:12px}}
+@media (max-height:580px){#home .ny-badge{display:none}}
