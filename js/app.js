@@ -2028,10 +2028,27 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) updCheck(); });
   })();
 
+  // ——— تطبيق ويب (PWA): اللعب بدون إنترنت + التثبيت على الجهاز ———
+  // عامل الخدمة (sw.js) بيتسجّل على https أو localhost بس، ومو داخل تطبيق أندرويد (ملفاته محلية أصلاً).
+  // رقم النسخة بالرابط: إصدار جديد = عامل جديد وكاش جديد من أول تشغيل، بلا إعادة تحميل للصفحة
+  const VERSION = window.SIHAM_VERSION || '';
+  if (!NATIVE && 'serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js?v=' + encodeURIComponent(VERSION)).catch(() => { /* ignore */ }); });
+  }
+  // سطر «ثبّت اللعبة» بالإعدادات: بيظهر بس لما المتصفح يقول إن التثبيت متاح، واللاعب بيقدر يخفيه (محفوظ عالجهاز بس)
+  const PWA_HIDE = 'siham.pwaHide';
+  let pwaEvt = null, pwaHidden = false;
+  try { pwaHidden = !!localStorage.getItem(PWA_HIDE); } catch (e) { /* ignore */ }
+  const pwaUI = () => $('set-install').classList.toggle('hidden', !pwaEvt || pwaHidden);
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pwaEvt = e; pwaUI(); });     // preventDefault: بلا شريط المتصفح فوق اللعب
+  window.addEventListener('appinstalled', () => { pwaEvt = null; pwaUI(); });
+  $('set-install-go').addEventListener('click', () => { Sound.click(); const e = pwaEvt; pwaEvt = null; pwaUI(); try { e.prompt(); } catch (err) { /* ignore */ } });
+  $('set-install-x').addEventListener('click', () => { Sound.click(); pwaHidden = true; pwaUI(); try { localStorage.setItem(PWA_HIDE, '1'); } catch (e) { /* ignore */ } });
+
   // للاختبار
   window.__siham = { engine, G, S: () => S, runLoad, runClear, resumeRun, startLevel, startDaily, startZen, idleNudge, startPack, startGift, decodeGift, openChest, maybeLogin, show, accountModal, mergeSave, Upd, maybeUpdate, updModal };
 
-  $('set-version').textContent = 'Siham ' + (window.SIHAM_VERSION || '');   // رقم النسخة من index.html (المكان الوحيد)
+  $('set-version').textContent = 'Siham ' + VERSION;   // رقم النسخة من index.html (المكان الوحيد)
   applyI18n(); applyTheme(); applyStyle(); show('home');
   checkGift();
   setTimeout(trendRefresh, 1500);

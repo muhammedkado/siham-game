@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#f4f6fb">
   <title>سهام</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="img/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
   <!-- رقم النسخة: المكان الوحيد يلي بيتغيّر مع كل إصدار.
-       منه بيجي ?v= لكل ملفات CSS و JS تحت (فالمتصفح ما بيخلط ملفات قديمة مع جديدة بعد الإصدار) وسطر النسخة بالإعدادات.
+       منه بيجي ?v= لكل ملفات CSS و JS تحت (فالمتصفح ما بيخلط ملفات قديمة مع جديدة بعد الإصدار) وسطر النسخة بالإعدادات، واسم كاش عامل الخدمة (sw.js).
        الملفات المحلية (file://، تطبيق أندرويد) بتنحمّل بلا ?v= -->
   <script>
     var SIHAM_VERSION = '3.14.6';
@@ -268,6 +271,7 @@
       <button class="set-row" id="set-account"><span><span data-i18n="account"></span><small id="set-acc-sub"></small></span><b>›</b></button>
       <button class="set-row hidden" id="set-privacy"><span data-i18n="privacyOpts"></span><b>›</b></button>
       <a class="set-row" id="set-policy" href="https://muhammedkado.github.io/siham-game/privacy.html" target="_blank" rel="noopener"><span data-i18n="privacyPolicy"></span><b>›</b></a>
+      <div class="set-row hidden" id="set-install"><span><span data-i18n="pwaRow"></span><small data-i18n="pwaSub"></small></span><span class="pwa-acts"><button class="pwa-go" id="set-install-go" data-i18n="pwaGo"></button><button class="pwa-x" id="set-install-x" aria-label="إخفاء" data-i18n-aria="pwaHide">✕</button></span></div>
       <a class="set-row apk-row hidden" id="set-apk" href="siham.apk" download="siham.apk"><span><span data-i18n="getApk"></span><small data-i18n="getApkSub"></small></span><b>⬇</b></a>
       <button class="btn-danger" id="set-reset" data-i18n="reset"></button>
       <p class="version" id="set-version"></p>
