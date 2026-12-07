@@ -43,12 +43,23 @@ function networkFirst(e, key, init) {
     .catch(() => caches.open(CACHE).then(c => c.match(key)).then(hit => hit || Response.error()));
 }
 
+/** ملف بنسخة (…?v=) ما بيتجدد بالكاش إلا إذا جاي من نفس النشر يلي جايه منه الصفحة المحفوظة: GitHub Pages بيتجاهل ?v=
+ *  وبيعطي كل ملفات النشر الواحد نفس Last-Modified. هيك صفحة قديمة بالكاش ما بتلاقي حالها مع سكربت إصدار أجدد
+ *  (فتح اللعبة خلال دقائق النشر، وبعدها تشغيل بلا إنترنت = لعبة ما بتبلّش) */
+function sameDeploy(c, req, res) {
+  if (!new URL(req.url).searchParams.has('v')) return Promise.resolve(true);
+  return c.match(HOME).then(home => {
+    const a = home && home.headers.get('last-modified'), b = res.headers.get('last-modified');
+    return !a || !b || a === b;
+  });
+}
+
 /** من الكاش فوراً إذا موجود، والشبكة بتجدد نسخة الكاش للمرة الجاية */
 function staleWhileRevalidate(e) {
   return caches.open(CACHE).then(c => c.match(e.request).then(hit => {
     const fresh = fetch(e.request);
     if (!hit) return fresh.then(res => { if (res.status === 200) e.waitUntil(c.put(e.request, res.clone())); return res; });
-    e.waitUntil(fresh.then(res => (res.status === 200 ? c.put(e.request, res) : null)).catch(() => { /* بلا إنترنت: نسخة الكاش بتكفي */ }));
+    e.waitUntil(fresh.then(res => (res.status === 200 ? sameDeploy(c, e.request, res).then(ok => (ok ? c.put(e.request, res) : null)) : null)).catch(() => { /* بلا إنترنت: نسخة الكاش بتكفي */ }));
     return hit;
   }));
 }
