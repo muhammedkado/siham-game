@@ -2031,6 +2031,7 @@
   // للاختبار
   window.__siham = { engine, G, S: () => S, runLoad, runClear, resumeRun, startLevel, startDaily, startZen, idleNudge, startPack, startGift, decodeGift, openChest, maybeLogin, show, accountModal, mergeSave, Upd, maybeUpdate, updModal };
 
+  $('set-version').textContent = 'Siham ' + (window.SIHAM_VERSION || '');   // رقم النسخة من index.html (المكان الوحيد)
   applyI18n(); applyTheme(); applyStyle(); show('home');
   checkGift();
   setTimeout(trendRefresh, 1500);

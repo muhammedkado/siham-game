@@ -5,8 +5,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#f4f6fb">
   <title>سهام</title>
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/holiday.css">
+  <!-- رقم النسخة: المكان الوحيد يلي بيتغيّر مع كل إصدار.
+       منه بيجي ?v= لكل ملفات CSS و JS تحت (فالمتصفح ما بيخلط ملفات قديمة مع جديدة بعد الإصدار) وسطر النسخة بالإعدادات.
+       الملفات المحلية (file://، تطبيق أندرويد) بتنحمّل بلا ?v= -->
+  <script>
+    var SIHAM_VERSION = '3.14.6';
+    var SIHAM_Q = location.protocol === 'file:' ? '' : '?v=' + SIHAM_VERSION;
+    ['style', 'holiday'].forEach(function (f) { document.write('<link rel="stylesheet" href="css/' + f + '.css' + SIHAM_Q + '">'); });
+  </script>
 </head>
 <body data-theme="light">
 <svg width="0" height="0" style="position:absolute">
@@ -264,7 +270,7 @@
       <a class="set-row" id="set-policy" href="https://muhammedkado.github.io/siham-game/privacy.html" target="_blank" rel="noopener"><span data-i18n="privacyPolicy"></span><b>›</b></a>
       <a class="set-row apk-row hidden" id="set-apk" href="siham.apk" download="siham.apk"><span><span data-i18n="getApk"></span><small data-i18n="getApkSub"></small></span><b>⬇</b></a>
       <button class="btn-danger" id="set-reset" data-i18n="reset"></button>
-      <p class="version">Siham 3.14.5</p>
+      <p class="version" id="set-version"></p>
     </div>
   </section>
 
@@ -272,17 +278,9 @@
   <div class="toast" id="toast"></div>
 </div>
 
-<script src="js/i18n.js"></script>
-<script src="js/pictures.js"></script>
-<script src="js/trend.js"></script>
-<script src="js/generator.js"></script>
-<script src="js/sfx-data.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/holiday.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/vendor/fb-app.js"></script>
-<script src="js/vendor/fb-auth.js"></script>
-<script src="js/cloud.js"></script>
-<script src="js/app.js"></script>
+<!-- ملفات اللعبة بالترتيب، كلها بنفس رقم النسخة (SIHAM_VERSION فوق) -->
+<script>
+  ['i18n', 'pictures', 'trend', 'generator', 'sfx-data', 'audio', 'holiday', 'engine', 'vendor/fb-app', 'vendor/fb-auth', 'cloud', 'app'].forEach(function (f) { document.write('<script src="js/' + f + '.js' + SIHAM_Q + '"><\/script>'); });
+</script>
 </body>
 </html>
