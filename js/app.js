@@ -922,6 +922,56 @@
   $('h-resume').addEventListener('click', () => { Sound.unlock(); Sound.click(); resumeRun(); });
   $('g-diff').addEventListener('click', () => { const id = $('g-diff').dataset.bomb; if (id != null) { Sound.click(); engine.focusArrow(+id); } });
 
+  // ——— مشاركة اللوحة المكتملة من نافذة الفوز: صورة PNG (بطاقة 1080×1350 فيها اسم اللعبة، اللوحة واسمها) ———
+  const SITE = 'https://muhammedkado.github.io/siham-game/';
+  // داخل تطبيق أندرويد ما في زر مشاركة: WebView ما بيشارك ملفات، وما في جسر مشاركة بالتطبيق
+  const CAN_SHARE = !NATIVE;
+  /** hd=true: النسخة الناعمة يلي ظهرت لحظة الفوز (إذا جاهزة) مرسومة بمقاس البطاقة؛ وإلا بكسلات اللوحة، كل خانة مربع بعدد بكسلات صحيح (حادّة بلا تنعيم) */
+  function shareCard(hd) {
+    const L = G.level, sp = L.spec || {}, W = 1080, H = 1350, BOX = 780;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const c = cv.getContext('2d');
+    c.fillStyle = cssVar('--bg'); c.fillRect(0, 0, W, H);
+    c.beginPath(); if (c.roundRect) c.roundRect(60, 230, 960, 860, 56); else c.rect(60, 230, 960, 860);
+    c.fillStyle = cssVar('--card'); c.fill(); c.lineWidth = 4; c.strokeStyle = cssVar('--line'); c.stroke();
+    const k = Math.max(1, Math.floor(Math.min(BOX / L.W, BOX / L.H)));
+    const ox = Math.round((W - L.W * k) / 2), oy = Math.round(660 - L.H * k / 2);
+    const art = hd && engine.L === L && engine.hd && engine.hd._ready ? picHD(sp.pic, sp.w || sp.f, sp.mirror, null, k) : null;
+    if (art && art._ready) c.drawImage(art, ox, oy);
+    else for (let i = 0; i < L.W * L.H; i++) if (L.mask[i]) { c.fillStyle = L.color[i]; c.fillRect(ox + (i % L.W) * k, oy + ((i / L.W) | 0) * k, k, k); }
+    c.textAlign = 'center'; c.direction = S.set.lang === 'ar' ? 'rtl' : 'ltr';
+    const line = (s, y, font, fill) => { c.font = font; c.fillStyle = fill; c.fillText(s, W / 2, y, W - 120); };
+    const candy = c.createLinearGradient(0, 60, 0, 190);     // نفس تدرّج اسم اللعبة بالرئيسية
+    candy.addColorStop(0, '#ff4d8d'); candy.addColorStop(0.6, '#ff7a1a'); candy.addColorStop(1, '#ffb703');
+    line(t('appName'), 170, '150px Lalezar, Baloo, sans-serif', candy);
+    line(L.picName[S.set.lang], 1185, '84px Lalezar, Baloo, sans-serif', cssVar('--ink'));
+    line(t('tagline'), 1250, '600 40px Baloo, sans-serif', cssVar('--sub'));
+    line(SITE.replace(/^https:\/\/|\/$/g, ''), 1310, '600 30px Baloo, sans-serif', cssVar('--sub'));
+    return cv;
+  }
+  /** كله بنفس لمسة الزر (بلا انتظار) حتى ما يرفض المتصفح نافذة المشاركة */
+  function shareWin() {
+    let png = '';
+    try { png = shareCard(true).toDataURL('image/png'); }
+    catch (e) { try { png = shareCard(false).toDataURL('image/png'); } catch (e2) { /* ignore */ } }     // صورة HD من file:// بتقفل الـcanvas: منرجع للبكسلات
+    const text = t('shareText').replace('{name}', G.level.picName[S.set.lang]), title = t('appName');
+    const fname = 'siham-' + ((G.level.spec || {}).pic || 'art') + '.png';
+    const download = () => { const a = document.createElement('a'); a.href = png; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); toast(t('shareSaved')); };
+    let file = null;
+    try {
+      const bin = atob(png.split(',')[1]), buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      file = new File([buf], fname, { type: 'image/png' });
+      if (!navigator.canShare || !navigator.canShare({ files: [file] })) file = null;
+    } catch (e) { file = null; }
+    // المتصفح بيشارك ملفات: الصورة مع النص والرابط. إذا فشلت المشاركة (مو إلغاء من اللاعب) الصورة بتنزل عالجهاز
+    if (file) { navigator.share({ files: [file], title, text: text + ' ' + SITE }).catch(e => { if (e && e.name !== 'AbortError') download(); }); return; }
+    // وإلا: الصورة بتنزل عالجهاز، والنص مع الرابط بيتشاركوا (أو بينتسخوا إذا ما في مشاركة)
+    if (png) download();
+    if (navigator.share) navigator.share({ title, text, url: SITE }).catch(() => { /* ignore */ });
+    else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text + ' ' + SITE).then(() => toast(t('shareCopied')), () => { /* ignore */ });
+  }
+
   function onWin() {
     G.dailyNew = false;
     runClear(); updateBombChip();
@@ -1013,6 +1063,7 @@
     const hasNextPack = G.mode === 'pack' && G.pk + 1 < Gen.packPics().length;
     const nextBtn = G.mode === 'journey' || hasNextPack ? `<button class="btn primary" data-a="next">${t('next')} <span class="fwd" aria-hidden="true">➜</span></button>` : G.mode === 'zen' ? `<button class="btn primary" data-a="zen">${t('newZen')}</button>` : '';
     const homeBtn = G.mode === 'pack' || G.mode === 'gift' ? `<button class="btn" data-a="pack">${t('more')} 🐾</button>` : `<button class="btn" data-a="home">${t('home')}</button>`;
+    const shareBtn = CAN_SHARE ? `<button class="btn" data-a="share">${t('share')}</button>` : '';     // زر صغير جنب «الرئيسية»، تحت «التالي»
     modal(`<h3>${love ? '❤️' : t('winTitle')}</h3><p>${sub}</p>
       <canvas id="m-pic"></canvas>
       ${G.mode === 'zen' ? '' : `<div class="m-stars">${[1, 2, 3].map(i => icon('i-star', i <= stars ? 'on' : '')).join('')}</div>`}
@@ -1023,9 +1074,10 @@
       <div class="m-more">${statsHtml}
       ${G.mode === 'zen' || love ? '' : nearHtml()}
       ${path}</div>
-      <div class="m-actions">${S.chestReady ? `<button class="btn chest-btn" data-a="chest">${icon('i-chest')} ${S.chestReady > 1 ? t('openChests').replace('{n}', chestWord(S.chestReady)) : t('openChest')}</button>` : ''}${nextBtn}${bonusBtn}${homeBtn}</div>`,
+      <div class="m-actions">${S.chestReady ? `<button class="btn chest-btn" data-a="chest">${icon('i-chest')} ${S.chestReady > 1 ? t('openChests').replace('{n}', chestWord(S.chestReady)) : t('openChest')}</button>` : ''}${nextBtn}${bonusBtn}${shareBtn}${homeBtn}</div>`,
     {
       chest: () => openChest(false, () => showWin(true)),
+      share: shareWin,
       more: () => { const c = $('modal-card'), b = c.querySelector('.m-more-btn'), open = c.classList.toggle('more'); b.setAttribute('aria-expanded', open); b.firstChild.textContent = t('details') + ' '; b.lastChild.textContent = open ? '▴' : '▾'; },
       next: () => { G.mode === 'pack' ? startPack(G.pk + 1) : startLevel(G.n + 1); Ads.afterWin(); },
       zen: () => { startZen(); Ads.afterWin(); },
