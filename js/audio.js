@@ -37,8 +37,10 @@
       if (document.hidden) ctx.suspend(); else ctx.resume();
     });
     // تطبيق أندرويد يستدعي هذه عند الخروج من التطبيق والرجوع له
-    root.__appPause = () => { if (ctx) ctx.suspend(); };
-    root.__appResume = () => { if (ctx && !document.hidden) ctx.resume(); };
+    // منركّب فوق اللي موجود (ساعة الجولة بـ app.js بتستعمل نفس الإشارة)
+    const pP = root.__appPause, pR = root.__appResume;
+    root.__appPause = () => { if (ctx) ctx.suspend(); if (pP) pP(); };
+    root.__appResume = () => { if (ctx && !document.hidden) ctx.resume(); if (pR) pR(); };
     return ctx;
   }
   function ac() {

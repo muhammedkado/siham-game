@@ -12,7 +12,7 @@
        منه بيجي ?v= لكل ملفات CSS و JS تحت (فالمتصفح ما بيخلط ملفات قديمة مع جديدة بعد الإصدار) وسطر النسخة بالإعدادات، واسم كاش عامل الخدمة (sw.js).
        الملفات المحلية (file://، تطبيق أندرويد) بتنحمّل بلا ?v= -->
   <script>
-    var SIHAM_VERSION = '3.15';
+    var SIHAM_VERSION = '3.16';
     var SIHAM_Q = location.protocol === 'file:' ? '' : '?v=' + SIHAM_VERSION;
     ['style', 'holiday'].forEach(function (f) { document.write('<link rel="stylesheet" href="css/' + f + '.css' + SIHAM_Q + '">'); });
     // لغة اللاعب المحفوظة من أول رسمة (قبل app.js): بلا ما تقلب الصفحة يمين/يسار. اللاعب الجديد: عربي إذا الهاتف عربي، وإلا إنجليزي (app.js بيكمّل)
@@ -149,7 +149,7 @@
       <div class="hearts" id="g-hearts"></div>
       <div class="chip" id="g-diff"></div>
     </div>
-    <div class="progress"><div class="bar-fill" id="g-bar"></div><span id="g-pct"></span><span class="streak" id="g-streak"></span></div>
+    <div class="progress"><div class="bar-fill" id="g-bar"></div><span id="g-pct"></span><span id="g-time" dir="ltr" hidden></span><span class="streak" id="g-streak"></span></div>
       <!-- كلام التحفيز والتعليم فوق شريط المعلومات، لا فوق الخريطة -->
       <div class="fx" id="fx"></div>
       <div class="coach hidden" id="coach"></div>
@@ -263,6 +263,7 @@
       <label class="set-row"><span data-i18n="sound"></span><input type="checkbox" class="switch" id="set-sound"></label>
       <label class="set-row"><span data-i18n="vibration"></span><input type="checkbox" class="switch" id="set-vibe"></label>
       <label class="set-row"><span><span data-i18n="safeTap"></span><small data-i18n="safeTapSub"></small></span><input type="checkbox" class="switch" id="set-safe"></label>
+      <label class="set-row"><span><span data-i18n="showTimer"></span><small data-i18n="showTimerSub"></small></span><input type="checkbox" class="switch" id="set-timer"></label>
       <button class="set-row hidden" id="set-update"><span><span data-i18n="updRow"></span><small id="set-upd-sub"></small></span><b id="set-upd-b">›</b></button>
       <button class="set-row" id="set-account"><span><span data-i18n="account"></span><small id="set-acc-sub"></small></span><b>›</b></button>
       <button class="set-row hidden" id="set-privacy"><span data-i18n="privacyOpts"></span><b>›</b></button>

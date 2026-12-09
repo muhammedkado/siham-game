@@ -76,6 +76,14 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .bar-fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#ef476f,#ffd166,#06d6a0,#118ab2,#9b5de5);background-size:300px 100%;transition:width .35s ease}
 [dir="rtl"] .bar-fill{margin-right:0;margin-left:auto;background-position:right}
 .progress span{position:absolute;top:12px;inset-inline-start:0;font-size:12px;color:var(--sub);font-weight:600}
+/* عدّاد الوقت: بنص السطر تحت الشريط، أرقام ثابتة العرض (ما بيرجف كل ثانية)، هادي اللون */
+.progress #g-time{inset-inline-start:auto;left:50%;transform:translateX(-50%);font-variant-numeric:tabular-nums;letter-spacing:.3px;opacity:.85}
+.progress #g-time[hidden]{display:none}
+/* نافذة الفوز: الوقت تحت النجوم */
+.m-time{margin:-4px 0 8px;color:var(--sub);font-size:14px;font-weight:600}
+.m-time b{color:var(--ink);font-size:16px;font-variant-numeric:tabular-nums}
+.m-time small{font-size:13px}
+.m-time bdi{font-variant-numeric:tabular-nums}
 .board-wrap{position:relative;flex:1;min-height:0;margin-top:16px}
 #board{position:absolute;inset:0;display:block;touch-action:none}
 .coach{position:absolute;top:6px;left:8px;right:8px;background:var(--ink);color:var(--bg);border-radius:16px;padding:11px 14px;font-size:15px;font-weight:600;text-align:center;box-shadow:var(--shadow);animation:fadeIn .3s ease;pointer-events:none;line-height:1.5}
@@ -932,10 +940,13 @@ body[data-theme="dark"] .rk-row.top .rk-lv{background:rgba(255,255,255,.08)}
 #game>.tools{margin-top:auto}
 #game>.bar>*,#game .g-stats>*,#game .tool{pointer-events:auto}
 /* وضع التركيز (الرقعة مكبّرة): التلميح والعدسة وباقي الشريط بيختفوا، وبيضل الرجوع والقلوب وزر صغير للتصغير */
-#game .tools,#game .progress,#g-title,#g-restart,#g-diff,#g-left-chip,#game .hud .coach,#game .bar .nudge,#game .hearts{transition:opacity .25s ease,transform .25s ease,box-shadow .25s ease,background .25s ease}
+#game .tools,#game .progress,#game .progress>*,#g-time,#g-title,#g-restart,#g-diff,#g-left-chip,#game .hud .coach,#game .bar .nudge,#game .hearts{transition:opacity .25s ease,transform .25s ease,box-shadow .25s ease,background .25s ease}
 #game.focus .tools{opacity:0;transform:translateY(28px)}
 /* فقاعات التعليم والتنبيه بتضل ظاهرة وقت التكبير (صوتها بيطلع، فلازم تبين)، وما بتمنع اللمس */
-#game.focus .tools .tool,#game.focus .progress,#game.focus #g-title,#game.focus #g-restart,#game.focus #g-diff:not(.bomb),#game.focus #g-left-chip{opacity:0;pointer-events:none}
+#game.focus .tools .tool,#game.focus .progress>:not(#g-time),#game.focus #g-title,#game.focus #g-restart,#game.focus #g-diff:not(.bomb),#game.focus #g-left-chip{opacity:0;pointer-events:none}
+/* العدّاد بيضل ظاهر وهي مكبّرة (الرقع الكبيرة بتنلعب هيك): حبة زجاج صغيرة تحت القلوب، والشريط نفسه بيختفي */
+#game.focus .progress{background:transparent;pointer-events:none}
+#game.focus #g-time{background:var(--glass);border-radius:999px;padding:1px 10px;box-shadow:var(--shadow);color:var(--ink)}
 #game.focus .hearts{background:var(--glass);border-radius:999px;box-shadow:0 0 0 6px var(--glass),var(--shadow)}
 .g-unzoom{position:absolute;z-index:3;inset-inline-end:16px;bottom:calc(16px + env(safe-area-inset-bottom));opacity:0;transform:scale(.6);pointer-events:none;transition:opacity .25s ease,transform .25s ease}
 #game.focus .g-unzoom{opacity:1;transform:none;pointer-events:auto}

@@ -8,7 +8,7 @@
   const DEFAULT = {
     level: 1, stars: {}, hints: 3, lenses: 3, pics: {}, pack: {}, gifts: [], ad: { wins: 0, last: 0 },
     daily: { last: null, streak: 0 },
-    set: { theme: 'light', sound: true, music: true, vibe: true, lang: 'en', safe: true },
+    set: { theme: 'light', sound: true, music: true, vibe: true, lang: 'en', safe: true, timer: true },
     seen: {},
     // اقتصاد اللعبة: عملات + ستايلات أسهم + صندوق كنز + هدية يومية
     coins: 50, own: { trail: [0, 1], skin: [0] }, eq: { trail: 1, skin: 0 }, chest: 0, chestReady: 0,
@@ -123,6 +123,8 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), ms || 2200);
   }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // الوقت: mm:ss، وبعد الساعة h:mm:ss. تقريب لتحت: نفس الرقم باللعب وبالفوز وبالترتيب
+  const fmtT = ms => { const v = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(v / 3600), m = String(Math.floor(v / 60) % 60).padStart(2, '0'), x = String(v % 60).padStart(2, '0'); return h ? h + ':' + m + ':' + x : m + ':' + x; };
   const icon = (id, cls) => `<svg class="ico ${cls || ''}"><use href="#${id}"/></svg>`;
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const yesterday = () => { const d = new Date(Date.now() - 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -216,6 +218,7 @@
     if (id === 'medals') renderMedals();
     coinUI();
     Ads.banner(id !== 'game');
+    hold('menu', id !== 'game'); timerUI();
     if (id === 'game') requestAnimationFrame(() => engine.resize());
     else { Music.stop(); idleStop(); }
     if (id === 'home') setTimeout(() => { maybeLogin(); setTimeout(maybeMedals, 250); setTimeout(maybeAskAccount, 900); setTimeout(maybeUpdate, 1500); }, 350);
@@ -365,7 +368,7 @@
     $('set-lang-v').textContent = langLabel(S.set.lang);
     $('set-acc-sub').textContent = accLabel();
     $('set-music').checked = S.set.music;
-    $('set-sound').checked = S.set.sound; $('set-vibe').checked = S.set.vibe; $('set-safe').checked = S.set.safe;
+    $('set-sound').checked = S.set.sound; $('set-vibe').checked = S.set.vibe; $('set-safe').checked = S.set.safe; $('set-timer').checked = S.set.timer !== false;
   }
   document.querySelectorAll('#set-theme button').forEach(b => b.addEventListener('click', () => { S.set.theme = b.dataset.v; save(); applyTheme(); renderSettings(); }));
   $('set-lang').addEventListener('click', () => { Sound.click(); langPick(false); });
@@ -438,6 +441,7 @@
   $('h-update').addEventListener('click', () => { Sound.click(); updModal(); });
   $('set-vibe').addEventListener('change', e => { S.set.vibe = e.target.checked; save(); vibrate(20); });
   $('set-safe').addEventListener('change', e => { S.set.safe = e.target.checked; save(); engine.safeTap = S.set.safe; });
+  $('set-timer').addEventListener('change', e => { S.set.timer = e.target.checked; save(); timerUI(); });
   $('set-reset').addEventListener('click', () => {
     modal(`<h3>⚠️</h3><p>${t('resetConfirm')}</p><div class="m-actions"><button class="btn" data-a="yes" style="color:var(--danger)">${t('yes')}</button><button class="btn primary" data-a="no">${t('no')}</button></div>`, {
       yes: () => { const set = S.set, gf = S.gifts, pf = S.prof; S = fresh(); S.set = set; S.gifts = gf; S.prof = pf; runClear('*'); save(); applyStyle(); closeModal(); show('home'); },
@@ -453,9 +457,33 @@
     $('modal-card').innerHTML = html;
     $('modal').classList.remove('hidden');
     modalOpen = Object.assign({ actions }, opts || {});
+    if (opts && opts.locked && current === 'game') hold('modal', true);   // خسارة / تعريف عنصر جديد: هالوقت ما بينحسب
     $('modal-card').querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { Sound.click(); actions[b.dataset.a](); }));
   }
-  function closeModal() { $('modal').classList.add('hidden'); modalOpen = null; if (current === 'home') { setTimeout(maybeMedals, 450); setTimeout(maybeUpdate, 1300); } }
+  function closeModal() { $('modal').classList.add('hidden'); modalOpen = null; hold('modal', false); if (current === 'home') { setTimeout(maybeMedals, 450); setTimeout(maybeUpdate, 1300); } }
+
+  // ——— ساعة الجولة ———
+  // بتمشي بس واللاعب عم يلعب فعلاً. hold(سبب) بيوقفها لحد ما ينشال السبب: التطبيق بالخلفية أو فوقه إعلان،
+  // نافذة مقفولة (الخسارة، تعريف عنصر جديد)، برّا شاشة اللعب، أو خلصت الأسهم (حركة الفوز ما بتنحسب)
+  const Clock = { acc: 0, since: 0, holds: new Set() };
+  const clk = () => Clock.acc + (Clock.since ? performance.now() - Clock.since : 0);
+  function clkReset(ms) { Clock.acc = ms || 0; Clock.holds.clear(); Clock.since = performance.now(); }
+  function hold(why, on) {
+    const H = Clock.holds;
+    if (on) { if (!H.size && Clock.since) { Clock.acc += performance.now() - Clock.since; Clock.since = 0; } H.add(why); }
+    else if (H.delete(why) && !H.size) Clock.since = performance.now();
+  }
+  // العدّاد فوق الرقعة (بنص سطر النسبة): كل نص ثانية، وبيكتب بس لما تتغير الثانية. مش بالزن، ومخفي إذا اللاعب طفاه
+  let tickT = 0, tickTxt = '';
+  function timerUI() {
+    const el = $('g-time');
+    clearInterval(tickT); tickT = 0;
+    const on = current === 'game' && S.set.timer !== false && G.mode !== 'zen';
+    el.hidden = !on;
+    if (!on) return;
+    const put = () => { const x = fmtT(clk()); if (x !== tickTxt) { tickTxt = x; el.textContent = x; } };
+    tickTxt = ''; put(); tickT = setInterval(put, 500);
+  }
 
   // ——— اللعب ———
   const G = { mode: 'journey', n: 1, level: null, usedChance: false, combo: 0, lastExit: 0, coachStep: 0, streak: 0, best: 0, miss: 0, nudge: 0 };
@@ -516,7 +544,7 @@
     const r = {
       v: 1, mode: G.mode, n: G.n, pk: G.mode === 'pack' ? Gen.packPics()[G.pk].id : null, gift: G.mode === 'gift' ? G.gift.id : null,
       day: G.mode === 'daily' ? today() : null, seed: G.level.spec.seed, sig: runSig(G.level), st: engine.snapshot(),
-      ms: Math.max(0, (G.hidAt || Date.now()) - G.t0), used: G.usedChance ? 1 : 0, adH: G.adHearts || 0, coinH: G.coinHearts || 0,
+      ms: Math.round(clk()), used: G.usedChance ? 1 : 0, adH: G.adHearts || 0, coinH: G.coinHearts || 0,
       best: G.best, streak: G.streak, hints: G.hintsUsed, lens: G.lensUsed, misses: G.misses, bombs: G.bombsOut, zap: G.zapBest,
       title: $('g-title').textContent, pct: Math.round(100 * (1 - engine.left / engine.total)), at: Date.now(),
     };
@@ -573,6 +601,7 @@
     },
     onExit(left, total, info) {
       info = info || {};
+      if (!left) hold('done', true);
       const now = performance.now();
       G.combo = now - G.lastExit < 1400 ? G.combo + 1 : 0;
       G.lastExit = now;
@@ -641,10 +670,12 @@
 
   // الوقت لا يُحسب والتطبيق في الخلفية
   document.addEventListener('visibilitychange', () => {
-    if (!G.t0) return;
-    if (document.hidden) { G.hidAt = Date.now(); if (current === 'game') runSave(); }
-    else if (G.hidAt) { G.t0 += Date.now() - G.hidAt; G.hidAt = 0; }
+    hold('hid', document.hidden);
+    if (document.hidden && current === 'game') runSave();
   });
+  { const pP = window.__appPause, pR = window.__appResume;
+    window.__appPause = () => { hold('app', true); if (pP) pP(); };
+    window.__appResume = () => { hold('app', false); if (pR) pR(); }; }
 
   function startLevel(n) {
     // المرحلة الحالية: إذا ما إلها خريطة ترند بنثبّت إنها عادية، كي ما تتغير رسمتها لو وصلت خريطة وهو عم يلعب
@@ -690,7 +721,7 @@
     if (run && run.sig !== runSig(level)) { runClear(runKey(run)); run = null; }
     G.level = level; G.usedChance = false; G.combo = 0;
     G.streak = 0; G.best = 0; G.miss = 0; G.nudge = 0; G.calmShown = false; G.adHearts = 0; G.coinHearts = 0; G.bonus = 0; G.giftCoins = 0;
-    G.t0 = Date.now(); G.hidAt = 0; G.hintsUsed = 0; G.lensUsed = 0; G.misses = 0;
+    clkReset(0); G.hintsUsed = 0; G.lensUsed = 0; G.misses = 0;
     G.bombsOut = 0; G.zapBest = 0; G.resumedDead = false;
     hearts = zen ? 0 : heartsFor(level.arrows.length);
     G.maxHearts = hearts;
@@ -704,7 +735,7 @@
       G.usedChance = !!run.used; G.adHearts = run.adH || 0; G.coinHearts = run.coinH || 0;
       G.best = run.best || 0; G.streak = run.streak || 0; G.hintsUsed = run.hints || 0; G.lensUsed = run.lens || 0; G.misses = run.misses || 0;
       G.bombsOut = run.bombs || 0; G.zapBest = run.zap || 0;
-      G.t0 = Date.now() - (run.ms || 0);
+      clkReset(run.ms || 0); timerUI();
       G.resumedDead = engine.over;
       engine.setHot(hotOf(G.streak));
       if (!engine.over) toast(t('resumed'));
@@ -745,7 +776,6 @@
     const next = () => {
       const k = kinds.shift();
       if (!k) {
-        if (engine.left === engine.total) G.t0 = Date.now();
         if (level.spec.intro === 'bolt') setTimeout(() => { if (engine.L === level) coach(t('coachBolt')); }, 300);
         if (level.spec.intro === 'bomb') setTimeout(() => { if (engine.L === level) { coach(t('coachBomb')); guideBomb(); } }, 300);
         return;
@@ -1087,7 +1117,8 @@
       earn.push([t('cDaily'), ECON.daily + ECON.dailyStreak * Math.min(5, S.daily.streak)]);
     }
     // ——— إحصائيات الجولة ———
-    const ms = Math.max(1000, Date.now() - G.t0), secs = ms / 1000, total = engine.total;
+    hold('done', true);
+    const ms = Math.max(1000, clk()), secs = ms / 1000, total = engine.total;
     const acc = Math.round(100 * total / (total + G.misses));
     const score = G.mode === 'zen' ? 0 : Math.max(total * 5, Math.round(total * 10 + stars * 100 + G.best * 5
       + Math.max(0, (total * 2.5 - secs) * 4) - G.hintsUsed * 25));
@@ -1115,11 +1146,12 @@
     const love = G.mode === 'gift';
     const sub = G.mode === 'daily' ? t('dailyWin') : love ? `${t('loveWin')}: <b style="color:#e5383b">${name}</b>` : `${t('winSub')}: <b>${name}</b>`;
     const flawless = G.mode !== 'zen' && engine.mistakes === 0 ? `<p style="color:var(--ok);font-weight:700;margin-top:-6px">${t('perfect')}</p>` : '';
-    const mmss = x => { const v = Math.round(x / 1000); return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); };
+    // الوقت تحت النجوم: رقم قياسي جديد، أو أفضل وقت قبل إذا ما كسره (أول مرة: الوقت بس)
+    const timeLine = G.mode === 'zen' ? '' : `<p class="m-time"><span aria-hidden="true">⏱</span> <b dir="ltr">${fmtT(ms)}</b>${newTime ? ` <i class="st-rec">${t('newRecord')}</i>` : prev && prev.t ? ` <small>· ${t('bestT').replace('{n}', `<bdi dir="ltr">${fmtT(prev.t)}</bdi>`)}</small>` : ''}</p>`;
     const recB = on => on ? ` <i class="st-rec">${t('newRecord')}</i>` : '';
     const statsHtml = `<div class="m-stats">
         ${G.diff ? `<div><span>${t('stDiff')}</span><b>${esc(G.diffLabel || t(G.diff))}</b></div>` : ''}
-        <div><span>${t('stTime')}</span><b>${recB(newTime)}${mmss(ms)}</b></div>
+        ${G.mode === 'zen' ? `<div><span>${t('stTime')}</span><b>${fmtT(ms)}</b></div>` : ''}
         ${G.mode === 'zen' ? '' : `<div><span>${t('stScore')}</span><b>${recB(newScore)}<em id="m-score">0</em></b></div>`}
         <div><span>${t('stToday')}</span><b>${S.today.n}</b></div>
       </div>
@@ -1143,7 +1175,7 @@
     modal(`<h3>${love ? '❤️' : t('winTitle')}</h3><p>${sub}</p>
       <canvas id="m-pic"></canvas>
       ${G.mode === 'zen' ? '' : `<div class="m-stars">${[1, 2, 3].map(i => icon('i-star', i <= stars ? 'on' : '')).join('')}</div>`}
-      ${flawless}
+      ${flawless}${timeLine}
       ${coinsWon ? `<div class="m-coins"><div class="mc-rows">${earn.filter(e => e[1]).map(e => `<span>${esc(e[0])}<b dir="ltr">+${e[1]}</b></span>`).join('')}</div><div class="mc-total">${icon('i-coin')}<b id="m-coin-n" dir="ltr">+0</b></div></div>` : ''}
       ${rewards.length ? `<div class="m-reward">${t('reward')}: ${rewards.join(' ')}</div>` : ''}
       <button class="m-more-btn" data-a="more" aria-expanded="false">${t('details')} <span aria-hidden="true">▾</span></button>
@@ -2032,7 +2064,6 @@
       if (!rkCache[tab]) list.innerHTML = `<p class="rk-empty">📡<br>${t('rkOffline')}</p>`;
     }
   }
-  const fmtT = ms => { const v = Math.round(ms / 1000); return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); };
   document.querySelectorAll('#rk-tabs button').forEach(b => b.addEventListener('click', () => { Sound.click(); rkTab = b.dataset.v; renderRanks(); }));
   $('rk-acc').addEventListener('click', () => { Sound.click(); accountModal(); });
   if (window.Cloud && Cloud.ok) { Cloud.onUser(onCloudUser); Cloud.start(); }

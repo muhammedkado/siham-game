@@ -107,10 +107,12 @@
       this.maskPath = new Path2D();
       this.edgePath = new Path2D();
       const m = (x, y) => x >= 0 && y >= 0 && x < W && y < H && level.mask[y * W + x];
+      this._bbs = []; this._colRank = null;   // مستطيل كل سهم (للرسم: ما منرسم اللي برّا الشاشة لما تكون الرقعة مكبّرة)
       for (let i = 0; i < W * H; i++) {
         if (!level.mask[i]) continue;
         const x = i % W, y = (i / W) | 0;
-        this.maskPath.rect(x - 0.01, y - 0.01, 1.02, 1.02);
+        // الشكل = مستطيل لكل سلسلة خانات متتالية بالسطر (بدل مستطيل لكل خانة: أخف بكتير عالجوال بالرقع الكبيرة)
+        if (!m(x - 1, y)) { let x1 = x; while (m(x1 + 1, y)) x1++; this.maskPath.rect(x - 0.01, y - 0.01, x1 - x + 1.02, 1.02); }
         if (!m(x, y - 1)) { this.edgePath.moveTo(x, y); this.edgePath.lineTo(x + 1, y); }
         if (!m(x, y + 1)) { this.edgePath.moveTo(x, y + 1); this.edgePath.lineTo(x + 1, y + 1); }
         if (!m(x - 1, y)) { this.edgePath.moveTo(x, y); this.edgePath.lineTo(x, y + 1); }
@@ -602,6 +604,16 @@
       const v = this.view, W = this.W, H = this.H, L = this.L;
       const sh = this.shake > 0 ? Math.sin(this.time * 70) * 6 * (this.shake / 0.3) : 0;
       this._sh = sh;
+      // الرقعة مكبّرة: منرسم بس الجزء الظاهر عالشاشة (مع هامش خانتين للرؤوس والهالات).
+      // بدونها كل سحبة بالإصبع كانت ترسم الرقعة كلها (آلاف الخانات) وتعلّق عالجوالات الأضعف
+      let vis = null;
+      if (v.s > this.fitS * 1.03 && !this.popFx && !this.won) {
+        const mg = 2 + 8 / v.s;
+        vis = { x0: (-v.ox - sh) / v.s - mg, y0: -v.oy / v.s - mg, x1: (this.cw - v.ox - sh) / v.s + mg, y1: (this.ch - v.oy) / v.s + mg };
+      }
+      this._vis = vis;
+      const X0 = vis ? clamp(Math.floor(vis.x0), 0, W - 1) : 0, X1 = vis ? clamp(Math.ceil(vis.x1), 0, W - 1) : W - 1;
+      const Y0 = vis ? clamp(Math.floor(vis.y0), 0, H - 1) : 0, Y1 = vis ? clamp(Math.ceil(vis.y1), 0, H - 1) : H - 1;
       ctx.translate(v.ox + sh, v.oy);
       ctx.scale(v.s, v.s);
       if (this.popFx) {
@@ -627,11 +639,11 @@
       ctx.fill(this.maskPath);
       // اللوحة: طيف خفيف تحت الأسهم + الخانات المكشوفة بألوانها الكاملة
       const ghost = L.gem ? 0.2 : this.art ? 0.3 : th.ghost == null ? 0.13 : th.ghost;
-      for (let i = 0; i < W * H; i++) {
+      for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
+        const i = y * W + x;
         if (!L.mask[i]) continue;
         const r = Math.max(ghost, this.reveal[i]);
         if (r <= 0.001) continue;
-        const x = i % W, y = (i / W) | 0;
         ctx.globalAlpha = Math.min(1, r) * fade;
         ctx.fillStyle = L.color[i];
         if (r >= 0.999) {
@@ -666,10 +678,15 @@
       // نقاط خفيفة على الخانات الفارغة
       ctx.fillStyle = th.dot || th.ink;
       ctx.globalAlpha = 0.16;
-      for (let i = 0; i < W * H; i++) {
-        if (this.art || !L.mask[i] || this.occ[i] >= 0 || this.reveal[i] > FADE + 0.05) continue;
-        const x = i % W, y = (i / W) | 0;
-        ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, 0.07, 0, Math.PI * 2); ctx.fill();
+      if (!this.art) {
+        // كل النقاط بمسار واحد وتعبئة وحدة (نفس اللون والشفافية، وما بتتداخل)
+        ctx.beginPath();
+        for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
+          const i = y * W + x;
+          if (!L.mask[i] || this.occ[i] >= 0 || this.reveal[i] > FADE + 0.05) continue;
+          ctx.moveTo(x + 0.57, y + 0.5); ctx.arc(x + 0.5, y + 0.5, 0.07, 0, Math.PI * 2);
+        }
+        ctx.fill();
       }
       ctx.globalAlpha = 1;
 
@@ -683,7 +700,7 @@
       else if (this.art) this._artArrows(v, animIds, pulse);
       else if (this.trail) this._trailArrows(lw, animIds, pulse);
       else for (const a of this.arrows) {
-        if (!a.alive || animIds.has(a.id)) continue;
+        if (!a.alive || animIds.has(a.id) || !this._inView(a)) continue;
         let col = th.ink, w = lw;
         if (realKind(a)) { col = a.kind === 'bolt' ? BOLT_INK : this._kindCol(a).b; w = lw * 1.5; }
         if (this.flash.has(a.id)) col = th.danger;
@@ -796,6 +813,20 @@
         ctx.restore();
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+
+    /** هل السهم (الثابت) بالجزء الظاهر من الرقعة؟ دايماً نعم إذا الرقعة مش مكبّرة */
+    _inView(a) {
+      const V = this._vis;
+      if (!V) return true;
+      let b = this._bbs && this._bbs[a.id];
+      if (!b) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const [x, y] of a.pts) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        b = [x0, y0, x1, y1];
+        if (this._bbs) this._bbs[a.id] = b;
+      }
+      return b[2] >= V.x0 && b[0] <= V.x1 && b[3] >= V.y0 && b[1] <= V.y1;
     }
 
     /** حلقة تتوسع (أنصاف الأقطار والسماكة بالبكسل) */
@@ -1113,7 +1144,7 @@
       const bw = lw * 1.5, ew = lw * 2.25;
       const groups = new Map(), heads = [], special = [], kinds = [], gifts = [];
       for (const a of this.arrows) {
-        if (!a.alive || animIds.has(a.id)) continue;
+        if (!a.alive || animIds.has(a.id) || !this._inView(a)) continue;
         let col = null;
         if (this.trace === a.id || (this.hint && this.hint.id === a.id)) col = th.accent;
         if (this.flash.has(a.id)) col = th.danger;
@@ -1160,7 +1191,7 @@
     _gemArrows(animIds, pulse) {
       const th = this.theme, ln = this.lens, ctx = this.ctx, items = [];
       for (const a of this.arrows) {
-        if (!a.alive || animIds.has(a.id)) continue;
+        if (!a.alive || animIds.has(a.id) || !this._inView(a)) continue;
         let col = null;
         if (this.trace === a.id || (this.hint && this.hint.id === a.id)) col = th.accent;
         if (this.flash.has(a.id)) col = th.danger;
@@ -1217,13 +1248,18 @@
         const gx = X + dx * (s0 + 0.16), gy = Y + dy * (s0 + 0.16) - 0.12;
         gloss.moveTo(gx - Math.abs(dx) * 0.0 - 0.07, gy); gloss.lineTo(gx + 0.07, gy);
       }
+      // ترتيب الألوان ثابت للرقعة كلها (أطراف الأسهم بتتداخل شوي، فالترتيب بيبين). قبل كان حسب أول سهم ظاهر،
+      // ومع رسم الجزء الظاهر بس كان يتغيّر وقت السحب ويرجف. الألوان الخاصة (تلميح، خطأ…) فوق الكل
+      const R = this._colRank || (this._colRank = this.arrows.reduce((m, a) => { const c = a.cols[a.cols.length - 1]; if (!m.has(c)) m.set(c, m.size); return m; }, new Map()));
+      const rk = c => (R.has(c) ? R.get(c) : 1e9);
+      const groups = [...by].sort((x, y) => rk(x[0]) - rk(y[0]));
       ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = 0.12;
       ctx.fillStyle = ctx.strokeStyle = 'rgba(40,20,40,0.16)'; ctx.fill(shadow); ctx.stroke(shadow);
-      for (const [c, g] of by) { ctx.fillStyle = ctx.strokeStyle = edgeOf(c); ctx.fill(g.depth); ctx.stroke(g.depth); }
-      for (const [c, g] of by) { ctx.fillStyle = ctx.strokeStyle = c; ctx.fill(g.body); ctx.stroke(g.body); }
+      for (const [c, g] of groups) { ctx.fillStyle = ctx.strokeStyle = edgeOf(c); ctx.fill(g.depth); ctx.stroke(g.depth); }
+      for (const [c, g] of groups) { ctx.fillStyle = ctx.strokeStyle = c; ctx.fill(g.body); ctx.stroke(g.body); }
       ctx.lineWidth = 0.06;
       const ga = ctx.globalAlpha;
-      for (const [c, g] of by) { ctx.globalAlpha = ga * 0.7; ctx.fillStyle = ctx.strokeStyle = lightOf(c); ctx.fill(g.hi); ctx.stroke(g.hi); }
+      for (const [c, g] of groups) { ctx.globalAlpha = ga * 0.7; ctx.fillStyle = ctx.strokeStyle = lightOf(c); ctx.fill(g.hi); ctx.stroke(g.hi); }
       ctx.globalAlpha = ga * 0.85; ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.075; ctx.stroke(gloss);
       ctx.globalAlpha = ga;
     }
@@ -1241,7 +1277,7 @@
       };
       const ln = this.lens;
       for (const a of this.arrows) {
-        if (!a.alive || animIds.has(a.id)) continue;
+        if (!a.alive || animIds.has(a.id) || !this._inView(a)) continue;
         if (this.flash.has(a.id) || this.trace === a.id || (this.hint && this.hint.id === a.id) || (ln && (ln.id === a.id || (ln.block && ln.block.id === a.id)))) { special.push(a); continue; }
         const p = a.pts, n = p.length;
         if (n === 1) { const [dx, dy] = DIRS[a.dir]; seg(a.cols[0], p[0][0] - dx * 0.3, p[0][1] - dy * 0.3, p[0][0], p[0][1]); continue; }
@@ -1258,7 +1294,7 @@
       for (const [c, path] of fills) { ctx.strokeStyle = c; ctx.stroke(path); }
       const sp = new Set(special);
       for (const a of this.arrows) {
-        if (!a.alive || animIds.has(a.id) || sp.has(a)) continue;
+        if (!a.alive || animIds.has(a.id) || sp.has(a) || !this._inView(a)) continue;
         const c = a.cols[a.cols.length - 1];
         this._artHead(a.pts[a.pts.length - 1], a.dir, tw, ow, c, edgeOf(c));
       }
