@@ -45,8 +45,13 @@
       off: 'Turn off decorations',
     },
   };
-  const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'ar');
-  const T = k => TXT[lang()][k];
+  // عربي وإنجليزي هون؛ باقي اللغات بـ langs.js (I18N.<code>._ny، و badge نصوص بدل دالة). الناقص = إنجليزي
+  const lang = () => document.documentElement.lang || 'en';
+  const T = k => {
+    const L = lang(), d = TXT[L] || ((root.I18N || {})[L] || {})._ny || TXT.en;
+    if (k === 'badge' && !d.badge && d.badgeDays) return n0 => { const n = n0 - 1; return '🎄 ' + (n <= 0 ? d.badgeToday : n === 1 ? d.badgeTomorrow : d.badgeDays.replace('{n}', n)); };
+    return d[k] != null ? d[k] : TXT.en[k];
+  };
 
   /** المرشّحين لسهم الهدية بترتيب ثابت لنفس المرحلة (المحرّك بياخد أول واحد وراه 3–15 سهم) */
   function giftIds(arrows, W, H) {
@@ -152,7 +157,7 @@
       logo.appendChild(badge);
     }
     badge.textContent = T('badge')(daysLeft());
-    badge.setAttribute('aria-label', T('setting') + (lang() === 'en' ? ', ' : '، ') + badge.textContent.replace('🎄 ', ''));
+    badge.setAttribute('aria-label', T('setting') + (lang() === 'ar' ? '، ' : ', ') + badge.textContent.replace('🎄 ', ''));
   }
   function notice(force) {
     if (!season() || (!force && st.seen)) return;

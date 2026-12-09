@@ -218,6 +218,9 @@ body[data-theme=dark] .pk.love{background:linear-gradient(135deg,#3d1d2b,#2a1a24
 @font-face{font-family:"Baloo";src:url(../fonts/baloo-lat.woff2) format("woff2");font-weight:400 800;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;font-display:swap}
 @font-face{font-family:"Lalezar";src:url(../fonts/lalezar-ar.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0898-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;font-display:swap}
 @font-face{font-family:"Lalezar";src:url(../fonts/lalezar-lat.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;font-display:swap}
+/* latin-ext (التركي: ş ğ İ…) — بينزل بس لما النص فيه هالحروف */
+@font-face{font-family:"Baloo";src:url(../fonts/baloo-latext.woff2) format("woff2");font-weight:400 800;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;font-display:swap}
+@font-face{font-family:"Lalezar";src:url(../fonts/lalezar-latext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;font-display:swap}
 :root{font-family:"Baloo",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",Tahoma,sans-serif;
   --glass:rgba(255,255,255,.86); --glass-b:rgba(255,255,255,.9); --bgimg:url(../img/bg-day.jpg); --wash:rgba(244,246,251,.66);
   --candy:linear-gradient(135deg,#ff5d8f 0%,#ff8a3d 55%,#ffc531 100%); --grape:linear-gradient(135deg,#7b5cff,#c04dff)}
@@ -521,12 +524,14 @@ body[data-theme="dark"] .icon-btn:not(.ghost){background:rgba(46,40,88,.92);bord
   .mode-row{margin-top:8px;gap:8px}
   .mode-card{padding:8px 8px;gap:1px;font-size:15px}
   .bottom-nav{margin-top:8px;padding:3px}
-  .bottom-nav button{padding:3px 12px}
+  .bottom-nav button{padding:3px 2px}
   .mystery{gap:4px}
 }
 @media (max-height:580px){
   .rank{display:none}
   .mode-card small{display:none}
+  .mode-card>span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}   /* اسم طويل بلغة تانية ما بيلف لسطرين */
+  #h-daily{font-size:11.5px;line-height:1.2}
 }
 .mystery{padding-bottom:10px}
 
@@ -663,7 +668,8 @@ body[data-theme="dark"] .icon-btn:not(.ghost){background:rgba(46,40,88,.92);bord
 .md-sum>span.legend{background:linear-gradient(90deg,#7df9ff,#c77dff,#ff7ad9);color:#fff;font-weight:900;padding:5px 14px;border-color:#fff}
 .md-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:2px 2px 14px}
 .md-card{background:var(--card);border:1.5px solid var(--glass-b);border-radius:18px;padding:12px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:5px;box-shadow:var(--shadow);text-align:center;min-width:0}
-.md-card b{font-size:13px;font-weight:800;line-height:1.2}
+.md-card b{font-size:13px;font-weight:800;line-height:1.2;max-width:100%;overflow-wrap:anywhere}
+.md-card b.long{font-size:11px;letter-spacing:-.2px}
 .md-card small{font-size:11px;color:var(--sub);font-weight:700}
 .md-card small.done{color:var(--ok)}
 .md-card.got.t3{background:linear-gradient(170deg,#fff8d6,var(--card) 60%)}
@@ -941,3 +947,26 @@ body[data-theme="dark"] .rk-row.top .rk-lv{background:rgba(255,255,255,.08)}
 .screen:not(#home)>.bottom-nav{flex:none;margin-top:8px}
 .bottom-nav button.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--ink);font-weight:800}
 body[data-theme="dark"] .bottom-nav button.on{background:color-mix(in srgb,var(--accent) 28%,transparent)}
+
+/* ——— اختيار اللغة: أول تشغيل (خلفية كاملة، بلا إغلاق) ومن الإعدادات ——— */
+.lang-pick{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:20px 16px;background:rgba(10,12,25,.5);animation:fadeIn .2s ease}
+.lang-pick.first{background:var(--bg)}
+.lp-card{position:relative;background:var(--card);border:2px solid var(--glass-b);border-radius:28px;padding:18px 14px 14px;width:100%;max-width:380px;max-height:100%;overflow-y:auto;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.25);animation:popIn .35s cubic-bezier(.2,1.4,.4,1)}
+.lp-globe{font-size:42px;line-height:1.1}
+.lp-card h3{margin:6px 0 14px;font-size:24px}
+.lp-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lp-b{min-height:48px;padding:10px 8px;border-radius:14px;background:var(--cell);border:2px solid transparent;font-weight:700;font-size:16px;color:var(--ink);line-height:1.25}
+.lp-b.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+.lp-x{position:absolute;top:10px;inset-inline-end:10px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--sub)}
+.lp-x .ico{width:20px;height:20px}
+#set-lang{width:100%;text-align:start}
+.lang-cur{display:flex;align-items:center;gap:8px;color:var(--sub);font-weight:700;white-space:nowrap}
+.lang-cur b{font-size:22px}
+[dir="rtl"] .lang-cur b{transform:scaleX(-1)}
+/* خط العناوين (Lalezar) ما فيه سيريلي ولا هندي ولا صيني/ياباني: الخط البديل بوزن 400 بيطلع رفيع، فمنتقّله */
+:root:is(:lang(ru),:lang(hi),:lang(zh),:lang(ja)) :is(h1,h2,h3,.btn-primary.big>span,.floater b,.lv,.mc-total b,.pk-head){font-weight:800;font-synthesis:none}
+/* شريط التنقل: 5 أزرار بعرض متساوي مهما طالت الكلمة (الروسي على 320px)؛ الكلمة الطويلة بتنقص بـ… بدل ما تزق الشريط برّا الشاشة */
+.bottom-nav button{flex:0 1 auto;min-width:0}
+.bottom-nav button>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* الروسي: كلمات الشريط أعرض (خط بديل)، على الشاشات الضيقة منصغّر الخط شوي */
+@media (max-width:380px){:root:lang(ru) .bottom-nav button{font-size:11px;padding-inline:1px}}

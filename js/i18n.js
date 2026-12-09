@@ -1,4 +1,5 @@
-/* سهام — النصوص (عربي / إنجليزي) */
+/* سهام — النصوص (عربي / إنجليزي). باقي اللغات بـ langs.js (مولَّد من i18n/*.json بـ tools/langs.js): أي تعديل هون على النص الإنجليزي
+   لازم بعده node tools/langs.js extract وتحديث الترجمات، وإلا build بيرفض */
 (function (root) {
   'use strict';
   const STR = {
@@ -187,6 +188,7 @@
       cBombs: 'تفكيك القنابل', stZap: 'أطول تفاعل متسلسل', stBombs: 'قنابل مفككة',
       nudgeBomb: 'القنبلة مشتعلة! أخرج أولاً الأسهم التي تسدّ طريقها', coachBomb: 'أخرج السهم المضيء أولاً لتفتح الطريق أمام القنبلة 💣',
       coachBolt: 'أسهم البرق ⚡ الصفراء تنطلق وحدها حين يخلو مسارها',
+      pickLang: 'اختر لغتك',
     },
     en: {
       appName: 'Siham',
@@ -370,9 +372,10 @@
       boltName: 'Lightning arrow', boltDesc: 'Launches by itself the moment its path clears. Free its way and watch the chain reaction!',
       bombName: 'Bomb arrow', bombDesc: 'Once lit it shows a move counter: get it out before it hits zero or you lose a heart. The red line shows what is blocking it.',
       zapChain: 'Chain reaction', bombLit: '💣 Bomb lit! {n} moves left', bombSafe: '💣 Bomb defused!', bombBoom: '💥 Boom! −1 heart',
-      cBombs: 'Bombs defused', stZap: 'Longest chain reaction', stBombs: 'Bombs defused',
+      cBombs: 'Bombs defused', stZap: 'Longest chain', stBombs: 'Bombs defused',
       nudgeBomb: 'The bomb is lit! Clear the arrows blocking it first', coachBomb: 'Tap the glowing arrow first to clear the way for the bomb 💣',
       coachBolt: 'Yellow ⚡ lightning arrows launch on their own when their path clears',
+      pickLang: 'Choose your language', chestsN: '{n} chests',
     },
   };
   root.I18N = STR;

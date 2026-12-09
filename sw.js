@@ -16,7 +16,7 @@ const HOME = './';                                          // مفتاح الص
 // ملف CSS أو JS جديد بـ index.html لازم ينضاف هون كمان (صور img/hd و daily/ بتنحفظ لما تنعرض أول مرة)
 const SHELL = [HOME].concat(
   ['css/style.css', 'css/holiday.css',
-    'js/i18n.js', 'js/pictures.js', 'js/trend.js', 'js/generator.js', 'js/sfx-data.js', 'js/audio.js', 'js/holiday.js',
+    'js/i18n.js', 'js/langs.js', 'js/pictures.js', 'js/trend.js', 'js/generator.js', 'js/sfx-data.js', 'js/audio.js', 'js/holiday.js',
     'js/engine.js', 'js/vendor/fb-app.js', 'js/vendor/fb-auth.js', 'js/cloud.js', 'js/app.js'].map(f => f + '?v=' + VERSION),
   ['fonts/baloo-ar.woff2', 'fonts/baloo-lat.woff2', 'fonts/lalezar-ar.woff2', 'fonts/lalezar-lat.woff2',
     'img/bg-day.jpg', 'img/bg-night.jpg', 'img/bg-day-ny.jpg', 'img/bg-night-ny.jpg', 'img/chest-closed.webp', 'img/chest-open.webp']);

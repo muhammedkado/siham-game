@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -12,9 +12,11 @@
        منه بيجي ?v= لكل ملفات CSS و JS تحت (فالمتصفح ما بيخلط ملفات قديمة مع جديدة بعد الإصدار) وسطر النسخة بالإعدادات، واسم كاش عامل الخدمة (sw.js).
        الملفات المحلية (file://، تطبيق أندرويد) بتنحمّل بلا ?v= -->
   <script>
-    var SIHAM_VERSION = '3.14.7';
+    var SIHAM_VERSION = '3.15';
     var SIHAM_Q = location.protocol === 'file:' ? '' : '?v=' + SIHAM_VERSION;
     ['style', 'holiday'].forEach(function (f) { document.write('<link rel="stylesheet" href="css/' + f + '.css' + SIHAM_Q + '">'); });
+    // لغة اللاعب المحفوظة من أول رسمة (قبل app.js): بلا ما تقلب الصفحة يمين/يسار. اللاعب الجديد: عربي إذا الهاتف عربي، وإلا إنجليزي (app.js بيكمّل)
+    try { var SIHAM_L = ((JSON.parse(localStorage.getItem('siham.v1')) || {}).set || {}).lang; if (!SIHAM_L && /^ar\b/i.test(navigator.language || '')) SIHAM_L = 'ar'; if (SIHAM_L) { document.documentElement.lang = SIHAM_L; document.documentElement.dir = SIHAM_L === 'ar' ? 'rtl' : 'ltr'; } } catch (e) { /* ignore */ }
   </script>
 </head>
 <body data-theme="light">
@@ -256,13 +258,7 @@
           <button data-v="sepia" data-i18n="themeSepia"></button>
         </div>
       </div>
-      <div class="set-group">
-        <div class="set-label" data-i18n="language"></div>
-        <div class="seg" id="set-lang">
-          <button data-v="ar">العربية</button>
-          <button data-v="en">English</button>
-        </div>
-      </div>
+      <button class="set-row" id="set-lang"><span><span aria-hidden="true">🌐 </span><span data-i18n="language"></span></span><span class="lang-cur"><bdi id="set-lang-v"></bdi><b>›</b></span></button>
       <label class="set-row"><span data-i18n="music"></span><input type="checkbox" class="switch" id="set-music"></label>
       <label class="set-row"><span data-i18n="sound"></span><input type="checkbox" class="switch" id="set-sound"></label>
       <label class="set-row"><span data-i18n="vibration"></span><input type="checkbox" class="switch" id="set-vibe"></label>
@@ -284,7 +280,7 @@
 
 <!-- ملفات اللعبة بالترتيب، كلها بنفس رقم النسخة (SIHAM_VERSION فوق) -->
 <script>
-  ['i18n', 'pictures', 'trend', 'generator', 'sfx-data', 'audio', 'holiday', 'engine', 'vendor/fb-app', 'vendor/fb-auth', 'cloud', 'app'].forEach(function (f) { document.write('<script src="js/' + f + '.js' + SIHAM_Q + '"><\/script>'); });
+  ['i18n', 'langs', 'pictures', 'trend', 'generator', 'sfx-data', 'audio', 'holiday', 'engine', 'vendor/fb-app', 'vendor/fb-auth', 'cloud', 'app'].forEach(function (f) { document.write('<script src="js/' + f + '.js' + SIHAM_Q + '"><\/script>'); });
 </script>
 </body>
 </html>

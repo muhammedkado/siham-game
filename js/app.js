@@ -8,7 +8,7 @@
   const DEFAULT = {
     level: 1, stars: {}, hints: 3, lenses: 3, pics: {}, pack: {}, gifts: [], ad: { wins: 0, last: 0 },
     daily: { last: null, streak: 0 },
-    set: { theme: 'light', sound: true, music: true, vibe: true, lang: 'ar', safe: true },
+    set: { theme: 'light', sound: true, music: true, vibe: true, lang: 'en', safe: true },
     seen: {},
     // اقتصاد اللعبة: عملات + ستايلات أسهم + صندوق كنز + هدية يومية
     coins: 50, own: { trail: [0, 1], skin: [0] }, eq: { trail: 1, skin: 0 }, chest: 0, chestReady: 0,
@@ -30,13 +30,15 @@
   // design-fixes: اللاعب الجديد يبدأ واللمس الذكي مفعّل؛ الإطفاء لمرة واحدة يبقى للحفظ القديم فقط
   if (!S.seen.safeOff) { S.seen.safeOff = 1; if (hadSave) S.set = Object.assign({}, S.set, { safe: false }); }
   S.set = Object.assign({}, DEFAULT.set, S.set);
+  // أول تشغيل بعد التنزيل: منسأل عن اللغة (lp = 0 لحد ما يختار). الحفظ القديم بلا lp = اختار من قبل، ما منسأله
+  if (!hadSave) S.set.lp = 0;
   S.daily = Object.assign({}, DEFAULT.daily, S.daily);
   S.own = Object.assign(fresh().own, S.own); S.eq = Object.assign(fresh().eq, S.eq); S.login = Object.assign(fresh().login, S.login);
   S.prof = Object.assign(fresh().prof, S.prof);
   if (S.prof.a < 0) S.prof.a = Math.floor(Math.random() * 24);
   // ثيم رأس السنة (js/holiday.js): ستايل «أضواء الزينة» (رقم 12) هدية لكل لاعب خلال فترة الثيم، ويبقى معه بعدها
   const HOLI_TRAIL = 12;
-  if (window.Holiday) Holiday.canNotice = () => current === 'home' && (S.level || 1) >= 2;   // الإشعار بالرئيسية بس، وبعد ما يخلص المرحلة 1
+  if (window.Holiday) Holiday.canNotice = () => current === 'home' && (S.level || 1) >= 2 && !langOpen;   // الإشعار بالرئيسية بس، وبعد ما يخلص المرحلة 1
   if (window.Holiday && Holiday.season() && !S.own.trail.includes(HOLI_TRAIL)) { S.own.trail.push(HOLI_TRAIL); S.seen.nyTrail = 0; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } }
   Gen.setLevelPics(() => S.lvPic);
   let cloudOn = false, cloudT = 0;
@@ -45,7 +47,12 @@
     if (cloudOn) { clearTimeout(cloudT); cloudT = setTimeout(() => cloudPush(), 4000); }
   };
 
-  const t = k => (I18N[S.set.lang] || I18N.ar)[k] || I18N.ar[k] || k;
+  // النص الناقص بأي لغة بيرجع للإنجليزي (اللغة الافتراضية). العربي والإنجليزي بـ i18n.js، والباقي بـ langs.js
+  const t = k => (I18N[S.set.lang] || I18N.en)[k] || I18N.en[k] || I18N.ar[k] || k;
+  const RTL = { ar: 1 };
+  const isRtl = () => !!RTL[S.set.lang];
+  /** اسم لوحة أو ستايل ({ar, en}): لغة اللاعب، أو ترجمته من langs.js (مفتاحها الاسم الإنجليزي)، أو الإنجليزي (خرائط الترند بس ar/en) */
+  const nm = o => (!o ? '' : o[S.set.lang] || ((I18N[S.set.lang] || {})._names || {})[o.en] || o.en || o.ar || '');
 
   // ——— أدوات ———
   // داخل تطبيق أندرويد: الاهتزاز ولون الأشرطة عبر جسر التطبيق (AndroidBridge)
@@ -225,7 +232,8 @@
 
   function applyI18n() {
     document.documentElement.lang = S.set.lang;
-    document.documentElement.dir = S.set.lang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.dir = isRtl() ? 'rtl' : 'ltr';
+    document.title = t('appName');
     document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
     document.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
   }
@@ -254,7 +262,7 @@
     const run = runLoad();
     $('h-resume').classList.toggle('hidden', !run);
     $('home').classList.toggle('has-resume', !!run);   // زر «متابعة» بياخد مكان صورة اللوحة القادمة بالشاشات القصيرة
-    if (run) { $('h-resume-t').textContent = t('resume') + ' · ' + (run.title || ''); $('h-resume-p').textContent = run.pct + '%'; }
+    if (run) { $('h-resume-t').textContent = t('resume') + ' · ' + runTitle(run); $('h-resume-p').textContent = run.pct + '%'; }
     $('h-daily').innerHTML = S.daily.last === today() ? t('dailyDone') : (S.daily.streak > 0 && S.daily.last === yesterday() ? icon('i-fire') + ' ' + t('streak') + ' ' + S.daily.streak : t('dailyHard').replace('{n}', Gen.dailyIndex(today()) + 1));
   }
 
@@ -279,7 +287,7 @@
     // الكلاسيكية + خرائط الترند اللي كشفها اللاعب بالمراحل
     const pics = Gen.journeyPics().concat(trendPics().filter(p => S.pics[p.id]).reverse());
     $('gal-count').textContent = pics.filter(p => S.pics[p.id]).length + '/' + pics.length;
-    g.innerHTML = pics.map(p => `<div class="gal ${S.pics[p.id] ? '' : 'locked'}">${S.pics[p.id] ? '' : `<i class="gal-lock" aria-label="${t('locked')}">${icon('i-lock')}</i>`}<canvas data-p="${p.id}"></canvas><span>${S.pics[p.id] ? esc(p.name[S.set.lang]) : t('qMark')}</span></div>`).join('');
+    g.innerHTML = pics.map(p => `<div class="gal ${S.pics[p.id] ? '' : 'locked'}">${S.pics[p.id] ? '' : `<i class="gal-lock" aria-label="${t('locked')}">${icon('i-lock')}</i>`}<canvas data-p="${p.id}"></canvas><span>${S.pics[p.id] ? esc(nm(p.name)) : t('qMark')}</span></div>`).join('');
     requestAnimationFrame(() => g.querySelectorAll('canvas').forEach(c => drawArt(c, c.dataset.p, 24, false, S.pics[c.dataset.p] ? 'full' : 'silhouette', picBoard(c.dataset.p))));
   }
 
@@ -318,7 +326,7 @@
         const done = items.filter(([p]) => S.pack[p.id]).length;
         const isNew = gr.key === 'trend' ? items.some(([p]) => p.d && Date.parse(p.d) >= recent) : gr.key === 'sea' || gr.key === 'sweets';
         return `<h4 class="pk-head">${t(GN[gr.key])}${isNew ? `<i class="new">${t('newBadge')}</i>` : ''}<small>${done}/${gr.count}</small></h4>`
-          + items.map(([p, i]) => `<button class="pk" data-k="p:${i}"><canvas></canvas><span>${esc(p.name[S.set.lang])}</span>${stars(S.pack[p.id] || 0)}</button>`).join('');
+          + items.map(([p, i]) => `<button class="pk" data-k="p:${i}"><canvas></canvas><span>${esc(nm(p.name))}</span>${stars(S.pack[p.id] || 0)}</button>`).join('');
       }).join('');
     g.querySelectorAll('.pk').forEach(b => b.addEventListener('click', () => {
       Sound.unlock(); Sound.click();
@@ -354,13 +362,71 @@
     $('set-apk').classList.toggle('hidden', !!NATIVE || location.protocol === 'file:');
     updUI();
     document.querySelectorAll('#set-theme button').forEach(b => b.classList.toggle('on', b.dataset.v === S.set.theme));
-    document.querySelectorAll('#set-lang button').forEach(b => b.classList.toggle('on', b.dataset.v === S.set.lang));
+    $('set-lang-v').textContent = langLabel(S.set.lang);
     $('set-acc-sub').textContent = accLabel();
     $('set-music').checked = S.set.music;
     $('set-sound').checked = S.set.sound; $('set-vibe').checked = S.set.vibe; $('set-safe').checked = S.set.safe;
   }
   document.querySelectorAll('#set-theme button').forEach(b => b.addEventListener('click', () => { S.set.theme = b.dataset.v; save(); applyTheme(); renderSettings(); }));
-  document.querySelectorAll('#set-lang button').forEach(b => b.addEventListener('click', () => { S.set.lang = b.dataset.v; save(); applyI18n(); renderSettings(); }));
+  $('set-lang').addEventListener('click', () => { Sound.click(); langPick(false); });
+
+  // ——— اختيار اللغة: أول تشغيل بعد التنزيل (ما بيتسكّر إلا باختيار؛ Back = الإنجليزي الافتراضي)، ومن الإعدادات ———
+  const LANGS = window.I18N_LANGS || [['en', 'English'], ['ar', 'العربية']];
+  const langLabel = c => (LANGS.find(l => l[0] === c) || LANGS[0])[1];
+  let langOpen = null;
+  // البلد ← اللغة، بس للبلاد يلي إلها لغة وحدة واضحة من لغاتنا (الهند متعددة اللغات: الهندي بس من لغة الهاتف)
+  const COUNTRY_LANG = { ar: 'SA IQ KW QA BH AE OM YE JO SY LB PS EG LY TN DZ MA SD MR', tr: 'TR', ja: 'JP', zh: 'CN', id: 'ID', pt: 'BR PT AO MZ', es: 'ES MX CO PE CL VE EC BO PY UY AR GT HN SV NI CR PA CU DO', fr: 'FR', de: 'DE AT', ru: 'RU BY' };
+  const TZ_LANG = {
+    ar: /^(Asia\/(Riyadh|Baghdad|Kuwait|Qatar|Bahrain|Dubai|Muscat|Aden|Amman|Damascus|Beirut|Gaza|Hebron)|Africa\/(Cairo|Tripoli|Tunis|Algiers|Casablanca|El_Aaiun|Khartoum|Nouakchott))$/,
+    tr: /^(Europe|Asia)\/Istanbul$/, ja: /^Asia\/Tokyo$/, zh: /^Asia\/(Shanghai|Urumqi|Chongqing|Harbin)$/, id: /^Asia\/(Jakarta|Pontianak|Makassar|Jayapura)$/,
+    pt: /^(America\/(Sao_Paulo|Bahia|Fortaleza|Recife|Belem|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Araguaina|Maceio|Santarem|Noronha|Eirunepe)|Europe\/Lisbon|Atlantic\/(Madeira|Azores)|Africa\/(Luanda|Maputo))$/,
+    es: /^(Europe\/Madrid|Atlantic\/Canary|America\/(Mexico_City|Monterrey|Cancun|Merida|Chihuahua|Hermosillo|Mazatlan|Tijuana|Matamoros|Bahia_Banderas|Ojinaga|Ciudad_Juarez|Bogota|Lima|Santiago|Punta_Arenas|Caracas|Guayaquil|La_Paz|Asuncion|Montevideo|Buenos_Aires|Argentina\/.+|Guatemala|Tegucigalpa|El_Salvador|Managua|Costa_Rica|Panama|Havana|Santo_Domingo))$/,
+    fr: /^Europe\/Paris$/, de: /^Europe\/(Berlin|Vienna|Busingen)$/,
+    ru: /^(Europe\/(Moscow|Kaliningrad|Samara|Volgograd|Saratov|Ulyanovsk|Astrakhan|Kirov|Minsk)|Asia\/(Yekaterinburg|Omsk|Novosibirsk|Barnaul|Tomsk|Novokuznetsk|Krasnoyarsk|Irkutsk|Chita|Yakutsk|Khandyga|Vladivostok|Ust-Nera|Magadan|Sakhalin|Srednekolymsk|Kamchatka|Anadyr))$/,
+  };
+  /** لغة الجهاز: {c, sure} — sure = من لغات الهاتف نفسها؛ وإلا تخمين من البلد (رمز المنطقة أو المنطقة الزمنية) */
+  function deviceLang() {
+    const have = c => LANGS.some(l => l[0] === c);
+    let tags = [];
+    try { tags = (navigator.languages && navigator.languages.length ? [...navigator.languages] : [navigator.language]).filter(Boolean).map(String); } catch (e) { /* ignore */ }
+    let zhHant = false;
+    for (const tag of tags) {
+      const c = tag.split(/[-_]/)[0].toLowerCase();
+      if (c === 'zh' && /hant|-tw|-hk|-mo|_tw|_hk|_mo/i.test(tag)) { zhHant = true; continue; }   // صيني تقليدي: ترجمتنا مبسّطة، فتخمين بس
+      if (have(c)) return { c, sure: true };
+    }
+    if (zhHant) return { c: 'zh', sure: false };
+    for (const tag of tags) {
+      const r = (tag.split(/[-_]/).slice(1).find(x => /^[A-Za-z]{2}$/.test(x)) || '').toUpperCase();
+      if (r) for (const c in COUNTRY_LANG) if (COUNTRY_LANG[c].split(' ').includes(r)) return { c, sure: false };
+    }
+    let tz = '';
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* ignore */ }
+    for (const c in TZ_LANG) if (TZ_LANG[c].test(tz)) return { c, sure: false };
+    return null;
+  }
+  function langPick(first, then, guess) {
+    if (langOpen) return;
+    const w = document.createElement('div');
+    w.className = 'lang-pick' + (first ? ' first' : '');
+    w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'lp-title');
+    w.innerHTML = `<div class="lp-card">${first ? '' : `<button class="lp-x" data-x="1" aria-label="${esc(t('close'))}">${icon('i-x')}</button>`}
+      <div class="lp-globe" aria-hidden="true">🌐</div><h3 id="lp-title">${esc(t('pickLang'))}</h3>
+      <div class="lp-list">${LANGS.map(([c, n]) => `<button class="lp-b${(!first || guess) && c === S.set.lang ? ' on' : ''}" data-l="${c}" lang="${c}" dir="${RTL[c] ? 'rtl' : 'ltr'}">${esc(n)}</button>`).join('')}</div></div>`;
+    const done = c => {
+      if (c) { S.set.lang = c; S.set.lp = 1; save(); applyI18n(); }
+      w.remove(); langOpen = null;
+      if (current === 'settings') renderSettings();
+      if (then) then();
+    };
+    w.addEventListener('click', e => {
+      const b = e.target.closest('[data-l],[data-x]');
+      if (b) { Sound.click(); done(b.dataset.l || null); } else if (!first && e.target === w) done(null);
+    });
+    $('app').appendChild(w);
+    langOpen = { first, done };
+    const on = w.querySelector('.lp-b.on') || w.querySelector('.lp-b'); if (on && (!first || guess)) on.focus({ preventScroll: true });
+  }
   $('set-sound').addEventListener('change', e => { S.set.sound = e.target.checked; save(); Sound.setEnabled(S.set.sound); });
   $('set-music').addEventListener('change', e => {
     S.set.music = e.target.checked; save();
@@ -428,6 +494,16 @@
   function runClear(key) {
     if (key === '*') { try { localStorage.removeItem(RUN_KEY); localStorage.removeItem(RUN_OLD); } catch (e) { /* ignore */ } return; }
     const all = runsAll(); delete all[key || curRunKey()]; runsPut(all);
+  }
+  /** عنوان اللعبة المحفوظة بلغة اللاعب الحالية (title المحفوظ بلغة وقت الحفظ: بس للهدايا، أو احتياط) */
+  function runTitle(r) {
+    try {
+      if (r.mode === 'journey' && r.n) return t('level') + ' ' + r.n;
+      if (r.mode === 'pack') { const p = Gen.packPics().find(x => x.id === r.pk); if (p) return nm(p.name); }
+      if (r.mode === 'daily' && r.day) return t('dailyDay').replace('{n}', Gen.dailyIndex(r.day) + 1);
+      if (r.mode === 'zen') return t('zen');
+    } catch (e) { /* ignore */ }
+    return r.title || '';
   }
   /** آخر لعبة انلعبت (لزر «متابعة») */
   function runLoad() {
@@ -586,7 +662,7 @@
     if (!pic) { show('pack'); return; }
     G.mode = 'pack'; G.n = 0; G.pk = i;
     const lv = Gen.makeLevel(Gen.packSpec(i));
-    $('g-title').textContent = pic.name[S.set.lang];
+    $('g-title').textContent = nm(pic.name);
     launch(lv, 3, false, runFor('pack', pic.id));
   }
   function startGift(id) {
@@ -939,12 +1015,12 @@
     const art = hd && engine.L === L && engine.hd && engine.hd._ready ? picHD(sp.pic, sp.w || sp.f, sp.mirror, null, k) : null;
     if (art && art._ready) c.drawImage(art, ox, oy);
     else for (let i = 0; i < L.W * L.H; i++) if (L.mask[i]) { c.fillStyle = L.color[i]; c.fillRect(ox + (i % L.W) * k, oy + ((i / L.W) | 0) * k, k, k); }
-    c.textAlign = 'center'; c.direction = S.set.lang === 'ar' ? 'rtl' : 'ltr';
+    c.textAlign = 'center'; c.direction = isRtl() ? 'rtl' : 'ltr';
     const line = (s, y, font, fill) => { c.font = font; c.fillStyle = fill; c.fillText(s, W / 2, y, W - 120); };
     const candy = c.createLinearGradient(0, 60, 0, 190);     // نفس تدرّج اسم اللعبة بالرئيسية
     candy.addColorStop(0, '#ff4d8d'); candy.addColorStop(0.6, '#ff7a1a'); candy.addColorStop(1, '#ffb703');
     line(t('appName'), 170, '150px Lalezar, Baloo, sans-serif', candy);
-    line(L.picName[S.set.lang], 1185, '84px Lalezar, Baloo, sans-serif', cssVar('--ink'));
+    line(nm(L.picName), 1185, '84px Lalezar, Baloo, sans-serif', cssVar('--ink'));
     line(t('tagline'), 1250, '600 40px Baloo, sans-serif', cssVar('--sub'));
     line(SITE.replace(/^https:\/\/|\/$/g, ''), 1310, '600 30px Baloo, sans-serif', cssVar('--sub'));
     return cv;
@@ -954,7 +1030,7 @@
     let png = '';
     try { png = shareCard(true).toDataURL('image/png'); }
     catch (e) { try { png = shareCard(false).toDataURL('image/png'); } catch (e2) { /* ignore */ } }     // صورة HD من file:// بتقفل الـcanvas: منرجع للبكسلات
-    const text = t('shareText').replace('{name}', G.level.picName[S.set.lang]), title = t('appName');
+    const text = t('shareText').replace('{name}', nm(G.level.picName)), title = t('appName');
     const fname = 'siham-' + ((G.level.spec || {}).pic || 'art') + '.png';
     const download = () => { const a = document.createElement('a'); a.href = png; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); toast(t('shareSaved')); };
     let file = null;
@@ -1035,7 +1111,7 @@
     let bonusDone = false, coinTotal = coinsWon;
     // نعرضها كدالة: بعد فتح الصندوق نرجّع نافذة الفوز بدل ما تبقى الشاشة بلا أزرار
     const showWin = again => {
-    const name = esc(G.level.picName[S.set.lang]);
+    const name = esc(nm(G.level.picName));
     const love = G.mode === 'gift';
     const sub = G.mode === 'daily' ? t('dailyWin') : love ? `${t('loveWin')}: <b style="color:#e5383b">${name}</b>` : `${t('winSub')}: <b>${name}</b>`;
     const flawless = G.mode !== 'zen' && engine.mistakes === 0 ? `<p style="color:var(--ok);font-weight:700;margin-top:-6px">${t('perfect')}</p>` : '';
@@ -1132,6 +1208,7 @@
   // زر الرجوع في أندرويد: يعيد true إذا عالجه التطبيق
   let lastBack = 0;
   window.__onBack = function () {
+    if (langOpen) { langOpen.done(langOpen.first ? S.set.lang : null); return true; }   // أول تشغيل: Back = يبقى على اللغة المعروضة (الإنجليزي، أو تخمين البلد)
     const ny = document.querySelector('.ny-modal:not(.out)'); if (ny) { ny.querySelector('.btn').click(); return true; }   // إشعار رأس السنة: Back بيسكّره
     if (modalOpen) { if (!modalOpen.locked) closeModal(); return true; }
     if (current === 'game') { confirmQuit(); return true; }
@@ -1202,7 +1279,7 @@
     if (r.c) { S.coins += r.c; out.push(`${icon('i-coin')} +${r.c}`); }
     if (r.h) { S.hints += r.h; out.push(`💡 +${r.h}`); }
     if (r.l) { S.lenses += r.l; out.push(`🔍 +${r.l}`); }
-    if (r.style) { S.own[r.style.kind].push(r.style.i); out.push(`✨ ${esc(styleName(r.style.kind, r.style.i)[S.set.lang] || '')}`); }
+    if (r.style) { S.own[r.style.kind].push(r.style.i); out.push(`✨ ${esc(nm(styleName(r.style.kind, r.style.i)))}`); }
     save(); updateTools(); coinUI();
     return out;
   }
@@ -1230,12 +1307,12 @@
     if (r.c) tiles.push({ ic: icon('i-coin'), n: r.c, cnt: 1, lb: t('coins') });
     if (r.h) tiles.push({ ic: `<svg class="ico" style="color:#ffb703"><use href="#i-bulb"/></svg>`, n: '+' + r.h, lb: t('hint') });
     if (r.l) tiles.push({ ic: `<svg class="ico" style="color:#8ecbff"><use href="#i-lens"/></svg>`, n: '+' + r.l, lb: t('lens') });
-    if (r.style) tiles.push({ ic: '<span class="cm-emo">✨</span>', n: esc(styleName(r.style.kind, r.style.i)[S.set.lang] || ''), lb: t('rareLoot'), rare: 1 });
+    if (r.style) tiles.push({ ic: '<span class="cm-emo">✨</span>', n: esc(nm(styleName(r.style.kind, r.style.i))), lb: t('rareLoot'), rare: 1 });
     return tiles;
   }
   /** «3 صناديق» / «صندوقين» (بصيغة المفعول، وهيك مستعملة بكل النصوص) */
   function chestWord(n) {
-    if (S.set.lang !== 'ar') return n + ' chests';
+    if (S.set.lang !== 'ar') return t('chestsN').replace('{n}', n);
     return n === 2 ? 'صندوقين' : n <= 10 ? n + ' صناديق' : n + ' صندوقاً';
   }
   // أماكن الصناديق بالمشهد لما يكونوا أكتر من واحد (بوحدة عرض الصندوق): الخلفيين أصغر وأعلى، والأماميين أكبر
@@ -1259,7 +1336,7 @@
     }
     if (!big) S.chestReady = 0;
     S.coins += sum.c; S.hints += sum.h; S.lenses += sum.l; save();
-    const tiles = lootTiles(sum).concat(styles.map(st => ({ ic: '<span class="cm-emo">✨</span>', n: esc(styleName(st.kind, st.i)[S.set.lang] || ''), lb: t('rareLoot'), rare: 1 })));
+    const tiles = lootTiles(sum).concat(styles.map(st => ({ ic: '<span class="cm-emo">✨</span>', n: esc(nm(styleName(st.kind, st.i))), lb: t('rareLoot'), rare: 1 })));
     const shown = Math.min(n, 5), spots = CHEST_SPOTS[shown];
     let sky = '';
     for (let i = 0; i < 16; i++) sky += `<i style="left:${(Math.random() * 96).toFixed(0)}%;top:${(Math.random() * 62).toFixed(0)}%;--z:${(5 + Math.random() * 8).toFixed(0)}px;--d:${(1.6 + Math.random() * 2).toFixed(1)}s;--dl:${(Math.random() * 2.4).toFixed(1)}s"></i>`;
@@ -1370,6 +1447,8 @@
   ];
   const tiersOf = m => m.tiers.map(x => x || (Gen.journeyPics().length + Gen.packPics().filter(p => p.pack !== 'trend').length));
   const mName = m => (t('md')[m.id] || [m.id])[0];
+  // اسم ميدالية فيه كلمة طويلة (Perfectionniste، Коллекционер…): خط أصغر بالبطاقة بدل ما تنكسر الكلمة بنصها
+  const longWord = n => String(n).split(/\s+/).some(w => [...w].length > 9);
   const mDesc = m => (t('md')[m.id] || ['', ''])[1];
   const tierName = tr => t('medalTiers')[tr - 1] || '';
   const tierRank = tr => [0, 1, 2, 4, 3, 5][tr];          // السرية بين الفضية والذهبية
@@ -1539,7 +1618,7 @@
       <p class="md-desc">${mDesc(top.m)}${top.m.tiers || top.m.goal > 1 ? ` · <b dir="ltr">${need}</b>` : ''}</p>
       <p class="md-rar" id="md-rar"></p>
       ${rest.length ? `<div class="md-more">${rest.map(x => `<span title="${esc(mName(x.m))}">${medalDisc(x.m, x.tier, 'sm')}</span>`).join('')}</div>` : ''}
-      <div class="md-rew">${coins ? `<span>${icon('i-coin')}<b dir="ltr">+${coins}</b></span>` : ''}${chests ? `<span>${icon('i-chest')}<b dir="ltr">+${chests}</b></span>` : ''}${trails.map(x => `<span class="rare">✨ ${esc(styleName('trail', x.trail)[S.set.lang] || '')}</span>`).join('')}</div>
+      <div class="md-rew">${coins ? `<span>${icon('i-coin')}<b dir="ltr">+${coins}</b></span>` : ''}${chests ? `<span>${icon('i-chest')}<b dir="ltr">+${chests}</b></span>` : ''}${trails.map(x => `<span class="rare">✨ ${esc(nm(styleName('trail', x.trail)))}</span>`).join('')}</div>
       <div class="m-actions"><button class="btn primary" data-a="ok">${t('medalCont')}</button></div>`,
     { ok: () => { closeModal(); coinUI(); if (current === 'home') renderHome(); if (after) after(); } }, { locked: true, cls: ' chestm medalm' });
     Sound.unlock(); setTimeout(() => Sound.chest(), 250); setTimeout(() => Sound.reward(), 900);
@@ -1598,7 +1677,7 @@
       if (m.tiers && e < 3) { const need = tiersOf(m)[e], v = m.cur ? m.cur() : m.v(); pct = Math.min(100, Math.round(100 * v / need)); rc = ['#cf8a4c', '#9aa6b8', '#f2b400'][e]; }
       else if (m.legend && !e) { pct = Math.round(100 * Math.min(m.goal, m.v()) / m.goal); rc = '#c98bff'; }
       const disc = medalDisc(m, tierShow || (m.legend ? 5 : m.secret ? 4 : 1), '', !tierShow);
-      return `<button class="md-card ${tierShow ? 'got t' + tierShow : ''} ${m.legend ? 'legend' : ''}" data-md="${i}"><span class="md-ring${rc ? '' : ' none'}" style="--p:${pct};--rc:${rc || 'transparent'}">${disc}</span><b>${nm}</b>${m.secret && !e ? '' : `<small class="md-cond">${mDesc(m)}</small>`}${prog}</button>`;
+      return `<button class="md-card ${tierShow ? 'got t' + tierShow : ''} ${m.legend ? 'legend' : ''}" data-md="${i}"><span class="md-ring${rc ? '' : ' none'}" style="--p:${pct};--rc:${rc || 'transparent'}">${disc}</span><b${longWord(nm) ? ' class="long"' : ''}>${nm}</b>${m.secret && !e ? '' : `<small class="md-cond">${mDesc(m)}</small>`}${prog}</button>`;
     }).join('');
     $('md-grid').querySelectorAll('[data-md]').forEach(b => b.addEventListener('click', () => { Sound.click(); medalInfo(MEDALS[+b.dataset.md]); }));
   }
@@ -1625,7 +1704,7 @@
   }
 
   function offerTry(st, after) {
-    modal(`<h3>✨</h3><h3 style="font-size:22px">${t('newStyle')}</h3><canvas class="m-prev" id="m-prev"></canvas><p><b>${esc(styleName(st.kind, st.i)[S.set.lang] || '')}</b></p>
+    modal(`<h3>✨</h3><h3 style="font-size:22px">${t('newStyle')}</h3><canvas class="m-prev" id="m-prev"></canvas><p><b>${esc(nm(styleName(st.kind, st.i)))}</b></p>
       <div class="m-actions"><button class="btn primary" data-a="use">${t('tryStyle')}</button><button class="btn" data-a="no">${t('later')}</button></div>`,
     { use: () => { S.eq[st.kind] = st.i; save(); applyStyle(); closeModal(); toast(t('equipped')); if (after) after(); }, no: () => { closeModal(); if (after) after(); } });
     requestAnimationFrame(() => drawArrowPreview($('m-prev'), st.kind, st.i, 0));
@@ -1682,7 +1761,7 @@
       const own = S.own[kind].includes(i), on = S.eq[kind] === i, p = priceOf(kind, i);
       if (it.holiday && !own) return '';   // ستايل موسمي: ما بينباع، بيظهر بس لمين أخده
       const btn = own && it.holiday && !on ? `<button class="sh-btn" data-eq="${i}">${t('equip')}</button><small class="sh-need">${esc(window.Holiday ? Holiday.T('present') : '')}</small>` : !own && kind === 'trail' && i >= MEDAL_TRAIL0 ? `<button class="sh-btn medal" disabled>🏅 ${t('medalOnly')}</button>` : on ? `<button class="sh-btn on" disabled>${t('equipped')}</button>` : own ? `<button class="sh-btn" data-eq="${i}">${t('equip')}</button>` : `<button class="sh-btn buy ${p > S.coins ? 'poor' : ''}" data-buy="${i}">${icon('i-coin')} ${p}</button>${p > S.coins ? `<small class="sh-need">${t('notEnough').replace('{n}', p - S.coins)}</small>` : ''}`;
-      return `<div class="sh-card ${on ? 'on' : ''} ${own ? '' : 'locked'}">${it.holiday && holiNow ? `<i class="ny-new">${t('newBadge')}</i>` : ''}<canvas data-i="${i}"></canvas><b>${esc(it.name[S.set.lang])}</b>${btn}</div>`;
+      return `<div class="sh-card ${on ? 'on' : ''} ${own ? '' : 'locked'}">${it.holiday && holiNow ? `<i class="ny-new">${t('newBadge')}</i>` : ''}<canvas data-i="${i}"></canvas><b>${esc(nm(it.name))}</b>${btn}</div>`;
     });
     // بموسم رأس السنة: ستايل العيد أول وحدة بالقائمة
     g.innerHTML = (holiNow ? list.map((it, i) => it.holiday ? cards[i] : '').concat(list.map((it, i) => it.holiday ? '' : cards[i])) : cards).join('');
@@ -2098,11 +2177,19 @@
   $('set-install-x').addEventListener('click', () => { Sound.click(); pwaHidden = true; pwaUI(); try { localStorage.setItem(PWA_HIDE, '1'); } catch (e) { /* ignore */ } });
 
   // للاختبار
-  window.__siham = { engine, G, S: () => S, runLoad, runClear, resumeRun, startLevel, startDaily, startZen, idleNudge, startPack, startGift, decodeGift, openChest, maybeLogin, show, accountModal, mergeSave, Upd, maybeUpdate, updModal };
+  window.__siham = { engine, G, S: () => S, runLoad, runClear, resumeRun, startLevel, startDaily, startZen, idleNudge, startPack, startGift, decodeGift, openChest, maybeLogin, show, accountModal, mergeSave, Upd, maybeUpdate, updModal, setLang: c => { S.set.lang = c; applyI18n(); show(current); }, langPick };
 
   $('set-version').textContent = 'Siham ' + VERSION;   // رقم النسخة من index.html (المكان الوحيد)
-  applyI18n(); applyTheme(); applyStyle(); show('home');
-  checkGift();
-  setTimeout(trendRefresh, 1500);
+  // أول تشغيل: لغة الهاتف إذا عنا ياها = بلا سؤال. وإلا تخمين من البلد = القائمة بتنفتح بهاللغة ومعلّمة. وإلا القائمة بالإنجليزي
+  let langGuess = false;
+  if (S.set.lp === 0) {
+    const d = deviceLang();
+    if (d && d.sure) { S.set.lang = d.c; S.set.lp = 1; save(); }
+    else if (d) { S.set.lang = d.c; langGuess = true; }
+  }
+  applyI18n(); applyTheme(); applyStyle();
+  // أول تشغيل: اللغة قبل أي شي (هدية الدخول، نوافذ الرئيسية، رابط هدية)
+  const boot = () => { show('home'); checkGift(); setTimeout(trendRefresh, 1500); };
+  if (S.set.lp === 0) langPick(true, boot, langGuess); else boot();
   window.addEventListener('hashchange', checkGift);
 })();
