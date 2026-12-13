@@ -1152,7 +1152,7 @@
     // بطاقة التذكيرات: بعد الفوز التالت (وفرصة تانية وحدة بعد 3 أيام). «تفعيل» بس بيفتح نافذة إذن النظام
     const nfAsk = nfCardDue();
     let nfDone = false;
-    if (nfAsk) { NF.d.askN = (NF.d.askN || 0) + 1; NF.d.askAt = Date.now(); nfSave(); }
+    if (nfAsk) { NF.d.askN = (NF.d.askN || 0) + 1; NF.d.askAt = Date.now(); nfSave(); nfStat('card'); }
     const showWin = again => {
     const name = esc(nm(G.level.picName));
     const love = G.mode === 'gift';
@@ -1198,8 +1198,8 @@
       <div class="m-actions">${S.chestReady ? `<button class="btn chest-btn" data-a="chest">${icon('i-chest')} ${S.chestReady > 1 ? t('openChests').replace('{n}', chestWord(S.chestReady)) : t('openChest')}</button>` : ''}${nextBtn}${bonusBtn}${shareBtn}${homeBtn}</div>`,
     {
       chest: () => openChest(false, () => showWin(true)),
-      nfYes: () => { nfDone = true; const c = $('nf-card'); if (c) c.remove(); nfEnable(); },
-      nfNo: () => { nfDone = true; NF.d.ans = 'n'; nfSave(); const c = $('nf-card'); if (c) c.remove(); },
+      nfYes: () => { nfDone = true; const c = $('nf-card'); if (c) c.remove(); nfEnable('card'); },
+      nfNo: () => { nfDone = true; NF.d.ans = 'n'; nfSave(); nfStat('no'); const c = $('nf-card'); if (c) c.remove(); },
       share: shareWin,
       more: () => { const c = $('modal-card'), b = c.querySelector('.m-more-btn'), open = c.classList.toggle('more'); b.setAttribute('aria-expanded', open); b.firstChild.textContent = t('details') + ' '; b.lastChild.textContent = open ? '▴' : '▾'; },
       next: () => { G.mode === 'pack' ? startPack(G.pk + 1) : startLevel(G.n + 1); Ads.afterWin(); },
@@ -2087,12 +2087,19 @@
   // ——— التذكيرات (تطبيق أندرويد فقط؛ نسخة الويب ما فيها شي من هالقسم) ———
   // اللعبة بتحسب «خطة» التذكيرات الجاية بنصوصها النهائية بلغة اللاعب وبتسلّمها للتطبيق (AndroidBridge.notifPlan)،
   // والتطبيق بس بيخزّنها وبيعرضها بوقتها (Notif.java). الخطة بتنعمل من جديد بعد كل حفظ وعند كل فتح وإغلاق،
-  // فاللي عمله اللاعب (حلّ التحدي، أخد الهدية، رجع يلعب) بيلغي تذكيره تلقائياً.
+  // فاللي عمله اللاعب (حلّ التحدي، كمّل المرحلة، فتح الصندوق) بيلغي تذكيره تلقائياً.
+  // كل تذكير = شي واحد محدد وصحيح باللعبة، وبيفتح عليه مباشرة:
+  //   streak/medal: سلسلة تحدي اليوم بخطر (أو قبل ميدالية «المواظب» بتحدٍّ واحد)        ← تحدي اليوم
+  //   level:        مرحلة أو لوحة تركها اللاعب بنصها (مو تحدي اليوم ولا هدية ولا استرخاء)  ← نفس المرحلة
+  //   chest:        باقي مرحلة وحدة لصندوق الكنز، أو صندوق جاهز ما انفتح                 ← المرحلة الجاية / الصندوق
+  // ما في تذكير «ارجع» عام: اللاعب اللي ما عنده ولا شي من هدول ما بيوصله شي.
+  // التسلسل بعد آخر فتح: اليوم (السلسلة بخطر بس)، بكرا (السلسلة إذا انحل تحدي اليوم)، وبعدين كل حقيقة مرة وحدة
+  // بأول يوم فاضي من +1 و+3 و+7 (المرحلة قبل الصندوق)، وبعدها سكوت.
   // القواعد: إشعار واحد باليوم كحد أقصى وثلاثة بالأسبوع، ولا شي بعد cut (21:00). الموعد بعد ساعة لعب اللاعب المعتادة
   // بـ 75 دقيقة (بتتعلّمها اللعبة عالجهاز)، وآخره last (19:45) لأن منبّه أندرويد ممكن يتأخر لحد ساعة.
-  // لاعب المسا المتأخر (موعده بعد last) ما بيتذكّر بكرا: أول تذكير إله بعد يوم غياب كامل.
-  // التسلسل بعد آخر فتح: اليوم (السلسلة بخطر بس)، بكرا (السلسلة أو هدية الحضور)، +3 و+7 (تذكير عودة)، وبعدها سكوت.
-  // إعدادات عن بُعد بملف الترند (on/off/last/cut/cap7، trend.js) = مفتاح إيقاف. بيانات هالقسم عالجهاز بس (siham.notif).
+  // لاعب المسا المتأخر (موعده بعد last) ما بيتذكّر بكرا: أيامه +2 و+4 و+7، وتذكير السلسلة ما بيوصله.
+  // إعدادات عن بُعد بملف الترند (on/off/last/cut/cap7/stat، trend.js) = مفتاح إيقاف. بيانات هالقسم عالجهاز بس (siham.notif).
+  // العدّاد المجهول (nfStat): التطبيق بيبعت «كم مرة» انعرضت البطاقة أو انعرض/انفتح تذكير، بدون أي معرّف (Notif.java).
   const NF_DEF = { last: 1185, cut: 1260, cap7: 3 };
   const NF_TIMES = [540, 720, 900, 1020, 1080, 1140, 1185];   // خيارات «وقت التذكير» (دقيقة من اليوم)
   const nfSave = () => { try { localStorage.setItem(NF_KEY, JSON.stringify(NF.d)); } catch (e) { /* ignore */ } };
@@ -2143,48 +2150,58 @@
     if (m < start) m = start + 15;
     return { m, late };
   }
-  function nfText(key, v, n) {
+  function nfText(key, v, n, title) {
     const a = t(key), x = Array.isArray(a) && a[v];
     if (!Array.isArray(x) || !x[0]) return null;
-    const f = s => String(s || '').replace('{n}', n == null ? '' : String(n));
+    const f = s => String(s || '').replace('{n}', n == null ? '' : String(n)).replace('{t}', title == null ? '' : String(title));
     return { t: f(x[0]), b: f(x[1]) };
   }
+  /** المرحلة أو اللوحة اللي تركها اللاعب بنصها. تحدي اليوم بيخلص بنص الليل، والهدية والاسترخاء مو «مرحلة».
+   *  للخطة: آخر 3 أيام بس. any = عند فتح التذكير: مهما كان عمرها، لأن التذكير نفسه ممكن ينفتح بعد أيام من الحفظ */
+  function nfRun(any) {
+    let best = null;
+    for (const r of Object.values(runsAll())) {
+      if ((r.mode !== 'journey' && r.mode !== 'pack') || (!any && Date.now() - (r.at || 0) > 3 * 864e5)) continue;
+      if (!best || (r.at || 0) > (best.at || 0)) best = r;
+    }
+    return best && runTitle(best) ? best : null;
+  }
+  /** العدّاد المجهول: اسم حدث قصير بس، والتطبيق بيجمعه وبيبعته بدون أي معرّف */
+  function nfStat(ev) { if (NF.api) try { NATIVE.notifStat(String(ev)); } catch (e) { /* نسخة تطبيق أقدم */ } }
   /** الخطة: القنوات (بلغة اللعبة) + التذكيرات الجاية، كل واحد {k نوع، v صيغة، ch قناة، d تاريخ محلي، m من دقيقة، u لحد دقيقة، t، b، go شاشة} */
   function nfPlan() {
     const c = nfCfg(), on = !!(NF.d.ok && c.on !== 0);
-    const plan = { v: 1, on, cap7: c.cap7, ch: [], items: [] };
+    const plan = { v: 2, on, cap7: c.cap7, st: c.stat === 0 ? 0 : 1, ch: [], items: [] };
     const chs = t('nfCh');
-    ['daily', 'gift', 'back'].forEach((id, i) => { const x = Array.isArray(chs) && chs[i]; if (x) plan.ch.push({ id, n: x[0], d: x[1] }); });
+    ['daily', 'game'].forEach((id, i) => { const x = Array.isArray(chs) && chs[i]; if (x) plan.ch.push({ id, n: x[0], d: x[1] }); });
     if (!on) return plan;
     const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
-    const item = (k, m, type, key, vs, n, ch, go) => {
-      if (c.off.includes(type) || (ch === 'back' && NF.d.back === 0)) return;
-      const d = dayAt(k), v = vs[Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % vs.length];   // الصيغة بتتبدّل كل يوم
-      const x = nfText(key, v, n);
-      if (x) plan.items.push({ k: type, v, ch, d: dstr(d), m, u: c.cut, t: x.t, b: x.b, go: typeof go === 'function' ? go(v) : go });
+    const item = (k, type, key, v, n, title, ch, go) => {
+      if (c.off.includes(type)) return false;
+      const x = nfText(key, v, n, title);
+      if (!x) return false;
+      plan.items.push({ k: type, v, ch, d: dstr(dayAt(k)), m: k === 0 ? Math.max(nfSlot(0, c).m, nowM + 90) : nfSlot(k, c).m, u: c.cut, t: x.t, b: x.b, go });
+      return true;
     };
+    const rot = (k, n) => { const d = dayAt(k); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % n; };   // الصيغة بتتبدّل كل يوم
     const st = S.daily.streak || 0, best = mp('dailyBest');
-    const streak = (k, m) => {   // السلسلة st بتنكسر إذا ما انلعب تحدي هداك اليوم؛ قبل ميدالية «المواظب» بيوم: نص الميدالية
+    const streak = k => {   // السلسلة st بتنكسر إذا ما انلعب تحدي هداك اليوم؛ قبل ميدالية «المواظب» بيوم: نص الميدالية
       const goal = [7, 30, 100].find(x => x === st + 1 && best < x);
-      if (goal) item(k, m, 'medal', 'nfMedal', [0, 1, 2], goal, 'daily', 'daily');
-      else item(k, m, 'streak', 'nfStreak', [0, 1, 2], st, 'daily', 'daily');
+      return goal ? item(k, 'medal', 'nfMedal', rot(k, 3), goal, null, 'daily', 'daily') : item(k, 'streak', 'nfStreak', rot(k, 3), st, null, 'daily', 'daily');
     };
-    const gift = (k, m) => {
-      if ((S.level || 1) < 2) return;
-      const cont = k === 1 && S.login.last === today();   // ما فوّت يوم: منعرف رقم هدية بكرا بالدورة
-      item(k, m, 'gift', 'nfGift', cont ? [0, 1, 2] : [0, 2], cont ? (S.login.day % LOGIN.length) + 1 : null, 'gift', 'home');
-    };
-    const s0 = nfSlot(0, c), s1 = nfSlot(1, c);
+    const late = nfSlot(1, c).late, days = late ? [2, 4, 7] : [1, 3, 7];
     // اليوم: اللاعب فاتح اللعبة وما لعب تحدي اليوم، وسلسلته من مبارح بخطر
-    if (S.daily.last === yesterday() && st >= 2 && !s0.late) { const m = Math.max(s0.m, nowM + 90); if (m <= c.last) streak(0, m); }
-    if (!s1.late) {
-      if (S.daily.last === today() && st >= 2) streak(1, s1.m); else gift(1, s1.m);
-      item(3, nfSlot(3, c).m, 'back', 'nfBack3', [0, 1], S.level, 'back', 'run');
-    } else {
-      gift(2, nfSlot(2, c).m);
-      item(4, nfSlot(4, c).m, 'back', 'nfBack3', [0, 1], S.level, 'back', 'run');
+    if (S.daily.last === yesterday() && st >= 2 && !nfSlot(0, c).late && Math.max(nfSlot(0, c).m, nowM + 90) <= c.last) streak(0);
+    // بكرا: السلسلة (إذا انحل تحدي اليوم). لاعب المسا المتأخر ما بيلحقه التذكير قبل ما تنكسر، فما منبعته
+    if (!late && S.daily.last === today() && st >= 2 && streak(1)) days.shift();
+    // حقائق اللعبة، كل وحدة مرة وحدة بأول يوم فاضي: المرحلة اللي ما خلصت، وبعدها صندوق الكنز
+    const run = nfRun();
+    if (run && days.length) {
+      const pct = run.pct | 0;
+      if (item(days[0], 'level', 'nfLevel', pct >= 20 ? 0 : 1, pct, runTitle(run), 'game', 'run')) days.shift();
     }
-    item(7, nfSlot(7, c).m, 'back', 'nfBack7', (S.level || 1) >= 2 ? [0, 1] : [1], null, 'back', v => v === 1 ? 'zen' : 'home');
+    const ready = (S.chestReady | 0) > 0, near = (S.chest | 0) === CHEST_EVERY - 1;
+    if ((ready || near) && days.length) item(days[0], 'chest', 'nfChest', ready ? 1 : 0, null, null, 'game', ready ? 'chest' : 'play');
     return plan;
   }
   /** نبعت الخطة للتطبيق (force: حتى لو ما تغيّرت — عند الفتح والإغلاق، لأن التطبيق بيتجاهل خطة أقدم من آخر فتح) */
@@ -2198,8 +2215,9 @@
     try { NATIVE.notifPlan(json); } catch (e) { /* ignore */ }
   }
   /** اللاعب وافق (من البطاقة أو الإعدادات): إذن النظام إذا لازم */
-  function nfEnable() {
+  function nfEnable(src) {
     NF.d.ok = 1; NF.d.ans = 'y'; nfSave();
+    nfStat(src === 'card' ? 'yes' : 'on');
     const st = nfState();
     if (st === 'on') { toast(t('nfOn')); nfSync(true); }
     else if (st === 'ask') { try { NATIVE.notifAsk(); } catch (e) { /* ignore */ } }
@@ -2218,15 +2236,20 @@
     if (n >= 2 || nfState() === 'blocked') return false;
     return n === 0 || (Date.now() - (NF.d.askAt || 0) > 3 * 864e5 && (G.mode === 'daily' || (S.login.day || 0) >= 3));
   }
-  /** فتح اللعبة من تذكير: الشاشة المناسبة (بدون ما نقطع نافذة مهمة) */
+  /** فتح اللعبة من تذكير: الشاشة المناسبة (بدون ما نقطع نافذة مهمة). كل طريق بيتأكد إنو الشي لسا موجود */
   function nfRoute(r) {
     if (!r || langOpen) return;
     if (current === 'game' && (engine.won || (modalOpen && modalOpen.locked))) return;
     if (current === 'game') runSave();
+    const home = () => { if (modalOpen && !modalOpen.locked) closeModal(); if (current !== 'home') show('home'); };
+    const run = r === 'run' ? nfRun(true) : null, pk = run && run.mode === 'pack' ? Gen.packPics().findIndex(p => p.id === run.pk) : -1;
     if (r === 'daily' && S.daily.last !== today()) startDaily();
-    else if (r === 'run' && runLoad()) resumeRun();
+    else if (run && run.mode === 'journey') startLevel(run.n);
+    else if (run && pk >= 0) startPack(pk);
+    else if (r === 'play') startLevel(S.level);
     else if (r === 'zen') startZen();
-    else if (current !== 'home') { if (modalOpen && !modalOpen.locked) closeModal(); show('home'); }
+    else if (r === 'chest') { home(); if ((S.chestReady | 0) > 0 && !modalOpen) openChest(); }
+    else home();
   }
   window.__notifOpen = r => nfRoute(String(r || ''));
   function nfBoot() {
@@ -2241,24 +2264,21 @@
   function nfUI() {
     const has = !!NF.api, st = has ? nfState() : 'off', on = has && !!NF.d.ok && st === 'on';
     $('set-nf').classList.toggle('hidden', !has);
-    $('set-nfb').classList.toggle('hidden', !on);
     $('set-nft').classList.toggle('hidden', !on);
     if (!has) return;
     $('set-nf-on').checked = on;
     $('set-nf-sub').textContent = NF.d.ok && st !== 'on' ? t('nfOff') : t('nfRowSub');
-    $('set-nfb-on').checked = NF.d.back !== 0;
     const loc = S.set.lang === 'ar' ? 'ar-u-nu-latn' : S.set.lang, last = nfCfg().last;
     const fmt = m => { try { return new Intl.DateTimeFormat(loc, { hour: 'numeric', minute: '2-digit' }).format(new Date(2000, 0, 1, Math.floor(m / 60), m % 60)); } catch (e) { return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60); } };
     const sel = $('set-nft-v');
     sel.innerHTML = `<option value="auto">${esc(t('nfAuto'))}</option>` + NF_TIMES.filter(m => m <= last).map(m => `<option value="${m}">${esc(fmt(m))}</option>`).join('');
     sel.value = Number.isInteger(NF.d.at) && NF_TIMES.includes(NF.d.at) && NF.d.at <= last ? String(NF.d.at) : 'auto';
   }
-  $('set-nf-on').addEventListener('change', e => { if (e.target.checked) nfEnable(); else { NF.d.ok = 0; nfSave(); nfSync(true); nfUI(); } });
-  $('set-nfb-on').addEventListener('change', e => { NF.d.back = e.target.checked ? 1 : 0; nfSave(); nfSync(true); });
+  $('set-nf-on').addEventListener('change', e => { if (e.target.checked) nfEnable(); else { NF.d.ok = 0; nfSave(); nfStat('off'); nfSync(true); nfUI(); } });
   $('set-nft-v').addEventListener('change', e => { const v = e.target.value; if (v === 'auto') delete NF.d.at; else NF.d.at = +v; nfSave(); nfSync(true); });
   if (NF.api) {
     const pP = window.__appPause, pR = window.__appResume;
-    window.__appPause = () => { NF.hidAt = Date.now(); nfSync(true); if (pP) pP(); };
+    window.__appPause = () => { NF.hidAt = Date.now(); if (current === 'game') runSave(); nfSync(true); if (pP) pP(); };   // الحفظ أولاً: الخطة لازم تشوف المرحلة اللي بنصها
     window.__appResume = () => {
       if (NF.hidAt && Date.now() - NF.hidAt > 30 * 60e3) nfSession();
       NF.hidAt = 0; nfSync(true);
@@ -2406,7 +2426,7 @@
   $('set-install-x').addEventListener('click', () => { Sound.click(); pwaHidden = true; pwaUI(); try { localStorage.setItem(PWA_HIDE, '1'); } catch (e) { /* ignore */ } });
 
   // للاختبار
-  window.__siham = { nf: { plan: () => nfPlan(), sync: nfSync, d: () => NF.d, route: nfRoute, card: () => nfCardDue(), slot: k => nfSlot(k, nfCfg()) }, engine, G, S: () => S, runLoad, runClear, resumeRun, startLevel, startDaily, startZen, idleNudge, startPack, startGift, decodeGift, openChest, maybeLogin, show, accountModal, mergeSave, Upd, maybeUpdate, updModal, setLang: c => { S.set.lang = c; applyI18n(); show(current); }, langPick };
+  window.__siham = { nf: { plan: () => nfPlan(), sync: nfSync, d: () => NF.d, route: nfRoute, card: () => nfCardDue(), slot: k => nfSlot(k, nfCfg()), run: () => nfRun() }, engine, G, S: () => S, runLoad, runClear, resumeRun, startLevel, startDaily, startZen, idleNudge, startPack, startGift, decodeGift, openChest, maybeLogin, show, accountModal, mergeSave, Upd, maybeUpdate, updModal, setLang: c => { S.set.lang = c; applyI18n(); show(current); }, langPick };
 
   $('set-version').textContent = 'Siham ' + VERSION;   // رقم النسخة من index.html (المكان الوحيد)
   // أول تشغيل: لغة الهاتف إذا عنا ياها = بلا سؤال. وإلا تخمين من البلد = القائمة بتنفتح بهاللغة ومعلّمة. وإلا القائمة بالإنجليزي

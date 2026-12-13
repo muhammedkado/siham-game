@@ -97,12 +97,13 @@
   cache.order.forEach(id => attach(cache.maps[id]));
 
   // ——— إعدادات التذكيرات عن بُعد (مفتاح إيقاف بدون تحديث للتطبيق): حقل notif اختياري بنفس الملف ———
-  // {on: 0 = إيقاف الكل، off: [أنواع موقوفة]، last/cut: دقيقة من اليوم، cap7: الحد الأسبوعي} — أرقام وأسماء قصيرة بس
+  // {on: 0 = إيقاف الكل، off: [أنواع موقوفة: streak/medal/level/chest]، last/cut: دقيقة من اليوم، cap7: الحد الأسبوعي، stat: 0 = إيقاف العدّاد} — أرقام وأسماء قصيرة بس
   const NKEY = 'siham.nfcfg';
   function cleanNotif(n) {
     if (!n || typeof n !== 'object' || Array.isArray(n)) return null;
     const o = {};
     if (n.on === 0 || n.on === false) o.on = 0;
+    if (n.stat === 0 || n.stat === false) o.stat = 0;   // إيقاف العدّاد المجهول
     if (Array.isArray(n.off)) o.off = n.off.filter(x => typeof x === 'string' && /^[a-z0-9]{1,12}$/.test(x)).slice(0, 12);
     for (const k of ['last', 'cut', 'cap7']) if (Number.isInteger(n[k]) && n[k] >= 0 && n[k] < 1440) o[k] = n[k];
     return o;
