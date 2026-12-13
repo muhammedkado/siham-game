@@ -96,6 +96,20 @@
   }
   cache.order.forEach(id => attach(cache.maps[id]));
 
+  // ——— إعدادات التذكيرات عن بُعد (مفتاح إيقاف بدون تحديث للتطبيق): حقل notif اختياري بنفس الملف ———
+  // {on: 0 = إيقاف الكل، off: [أنواع موقوفة]، last/cut: دقيقة من اليوم، cap7: الحد الأسبوعي} — أرقام وأسماء قصيرة بس
+  const NKEY = 'siham.nfcfg';
+  function cleanNotif(n) {
+    if (!n || typeof n !== 'object' || Array.isArray(n)) return null;
+    const o = {};
+    if (n.on === 0 || n.on === false) o.on = 0;
+    if (Array.isArray(n.off)) o.off = n.off.filter(x => typeof x === 'string' && /^[a-z0-9]{1,12}$/.test(x)).slice(0, 12);
+    for (const k of ['last', 'cut', 'cap7']) if (Number.isInteger(n[k]) && n[k] >= 0 && n[k] < 1440) o[k] = n[k];
+    return o;
+  }
+  let ncfg = null;
+  try { ncfg = cleanNotif(JSON.parse(localStorage.getItem(NKEY) || 'null')); } catch (e) { ncfg = null; }
+
   /** الخرائط الجديدة: الأحدث أولاً */
   function list() { return (root.PICTURES || []).filter(p => p.pack === 'trend').slice().reverse(); }
 
@@ -109,6 +123,8 @@
       .then(j => {
         const fresh = [];
         if (!j || j.v !== 1 || !Array.isArray(j.maps)) return fresh;
+        ncfg = cleanNotif(j.notif);   // ما في حقل = الإعدادات الافتراضية
+        try { if (ncfg) localStorage.setItem(NKEY, JSON.stringify(ncfg)); else localStorage.removeItem(NKEY); } catch (e) { /* ignore */ }
         for (const m of j.maps.slice(0, 120)) {
           if (!m || typeof m.id !== 'string' || cache.maps[m.id]) continue;
           const p = attach(m);
@@ -132,7 +148,7 @@
     return busy;
   }
 
-  const api = { FEED, clean, list, refresh, _shape: cleanShape, _grid: cleanGrid };
+  const api = { FEED, clean, list, refresh, notif: () => ncfg, _notif: cleanNotif, _shape: cleanShape, _grid: cleanGrid };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Trend = api;
 })(typeof window !== 'undefined' ? window : globalThis);

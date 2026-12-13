@@ -981,3 +981,12 @@ body[data-theme="dark"] .bottom-nav button.on{background:color-mix(in srgb,var(-
 .bottom-nav button>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* الروسي: كلمات الشريط أعرض (خط بديل)، على الشاشات الضيقة منصغّر الخط شوي */
 @media (max-width:380px){:root:lang(ru) .bottom-nav button{font-size:11px;padding-inline:1px}}
+
+/* ——— التذكيرات: بطاقة بنافذة الفوز + قائمة الوقت بالإعدادات ——— */
+.nf-card{margin:4px 0 10px;padding:12px 14px;border-radius:16px;background:var(--cell);text-align:start}
+.nf-card b{display:block;font-size:15px;margin-bottom:4px}
+.nf-card p{font-size:13px;color:var(--sub);margin:0 0 10px;line-height:1.55}
+.nf-acts{display:flex;gap:8px}
+.nf-acts .btn{flex:1;padding:10px 8px;font-size:14px;border-radius:14px}
+.nf-acts .btn:not(.primary){background:var(--card)}
+.set-sel{appearance:none;-webkit-appearance:none;flex:none;max-width:46%;background:var(--cell);color:var(--ink);border:0;border-radius:12px;padding:8px 12px;font:inherit;font-weight:700;font-size:14px}

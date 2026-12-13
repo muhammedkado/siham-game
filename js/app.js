@@ -41,9 +41,15 @@
   if (window.Holiday) Holiday.canNotice = () => current === 'home' && (S.level || 1) >= 2 && !langOpen;   // الإشعار بالرئيسية بس، وبعد ما يخلص المرحلة 1
   if (window.Holiday && Holiday.season() && !S.own.trail.includes(HOLI_TRAIL)) { S.own.trail.push(HOLI_TRAIL); S.seen.nyTrail = 0; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } }
   Gen.setLevelPics(() => S.lvPic);
+  // التذكيرات (تطبيق أندرويد): الحالة هون لأن كل حفظ بيعيد حساب الخطة (التفاصيل بقسم «التذكيرات» تحت)
+  const NF_KEY = 'siham.notif', NF = { api: 0, d: {}, last: '', t: 0, hidAt: 0 };
+  try { const nb = window.AndroidBridge; NF.api = nb && nb.notifApi && nb.notifPlan ? nb.notifApi() | 0 : 0; } catch (e) { NF.api = 0; }
+  try { NF.d = JSON.parse(localStorage.getItem(NF_KEY) || '{}') || {}; } catch (e) { NF.d = {}; }
+  const nfSoon = () => { if (NF.api) { clearTimeout(NF.t); NF.t = setTimeout(nfSync, 1500); } };
   let cloudOn = false, cloudT = 0;
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
+    nfSoon();
     if (cloudOn) { clearTimeout(cloudT); cloudT = setTimeout(() => cloudPush(), 4000); }
   };
 
@@ -189,6 +195,7 @@
     if (!window.Trend) return;
     trendAt = Date.now();
     Trend.refresh(() => Object.values(S.lvPic || {}).filter(Boolean)).then(fresh => {
+      nfSoon();   // إعدادات التذكيرات عن بُعد بتيجي بنفس الملف
       if (!fresh.length) return;
       assignTrend();
       if (current === 'home') renderHome();
@@ -369,6 +376,7 @@
     $('set-acc-sub').textContent = accLabel();
     $('set-music').checked = S.set.music;
     $('set-sound').checked = S.set.sound; $('set-vibe').checked = S.set.vibe; $('set-safe').checked = S.set.safe; $('set-timer').checked = S.set.timer !== false;
+    nfUI();
   }
   document.querySelectorAll('#set-theme button').forEach(b => b.addEventListener('click', () => { S.set.theme = b.dataset.v; save(); applyTheme(); renderSettings(); }));
   $('set-lang').addEventListener('click', () => { Sound.click(); langPick(false); });
@@ -1141,6 +1149,10 @@
     const newMedals = medalCheck();
     let bonusDone = false, coinTotal = coinsWon;
     // نعرضها كدالة: بعد فتح الصندوق نرجّع نافذة الفوز بدل ما تبقى الشاشة بلا أزرار
+    // بطاقة التذكيرات: بعد الفوز التالت (وفرصة تانية وحدة بعد 3 أيام). «تفعيل» بس بيفتح نافذة إذن النظام
+    const nfAsk = nfCardDue();
+    let nfDone = false;
+    if (nfAsk) { NF.d.askN = (NF.d.askN || 0) + 1; NF.d.askAt = Date.now(); nfSave(); }
     const showWin = again => {
     const name = esc(nm(G.level.picName));
     const love = G.mode === 'gift';
@@ -1178,6 +1190,7 @@
       ${flawless}${timeLine}
       ${coinsWon ? `<div class="m-coins"><div class="mc-rows">${earn.filter(e => e[1]).map(e => `<span>${esc(e[0])}<b dir="ltr">+${e[1]}</b></span>`).join('')}</div><div class="mc-total">${icon('i-coin')}<b id="m-coin-n" dir="ltr">+0</b></div></div>` : ''}
       ${rewards.length ? `<div class="m-reward">${t('reward')}: ${rewards.join(' ')}</div>` : ''}
+      ${nfAsk && !nfDone ? `<div class="nf-card" id="nf-card"><b>${esc(t('nfAskT'))}</b><p>${esc(t('nfAskB'))}</p><div class="nf-acts"><button class="btn primary" data-a="nfYes">${esc(t('nfAskYes'))}</button><button class="btn" data-a="nfNo">${esc(t('later'))}</button></div></div>` : ''}
       <button class="m-more-btn" data-a="more" aria-expanded="false">${t('details')} <span aria-hidden="true">▾</span></button>
       <div class="m-more">${statsHtml}
       ${G.mode === 'zen' || love ? '' : nearHtml()}
@@ -1185,6 +1198,8 @@
       <div class="m-actions">${S.chestReady ? `<button class="btn chest-btn" data-a="chest">${icon('i-chest')} ${S.chestReady > 1 ? t('openChests').replace('{n}', chestWord(S.chestReady)) : t('openChest')}</button>` : ''}${nextBtn}${bonusBtn}${shareBtn}${homeBtn}</div>`,
     {
       chest: () => openChest(false, () => showWin(true)),
+      nfYes: () => { nfDone = true; const c = $('nf-card'); if (c) c.remove(); nfEnable(); },
+      nfNo: () => { nfDone = true; NF.d.ans = 'n'; nfSave(); const c = $('nf-card'); if (c) c.remove(); },
       share: shareWin,
       more: () => { const c = $('modal-card'), b = c.querySelector('.m-more-btn'), open = c.classList.toggle('more'); b.setAttribute('aria-expanded', open); b.firstChild.textContent = t('details') + ' '; b.lastChild.textContent = open ? '▴' : '▾'; },
       next: () => { G.mode === 'pack' ? startPack(G.pk + 1) : startLevel(G.n + 1); Ads.afterWin(); },
@@ -1910,7 +1925,7 @@
           S.sync = syncOf(cloud, u.uid); S.pend = []; delete S.pt;   // دمجنا اللي بالسحابة: الفرق الباقي هو اللي لسا ما انرفع
           if (!S.own.trail.includes(S.eq.trail)) S.eq.trail = 1;
           if (!S.own.skin.includes(S.eq.skin)) S.eq.skin = 0;
-          try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
+          try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } nfSoon();
           applyStyle(); coinUI(); updateTools();
           if (current !== 'game') show(current);
         }
@@ -1951,7 +1966,7 @@
           await cloudPush();
           const set = S.set, gf = S.gifts; S = fresh(); S.set = set; S.gifts = gf; S.prof.a = Math.floor(Math.random() * 24); runClear('*');
           cloudUid = null; lastPub = '';
-          try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
+          try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } nfSoon();
           await Cloud.signOut().catch(() => {});
           applyStyle(); closeModal(); show('home');
         },
@@ -1973,7 +1988,7 @@
               await Cloud.deleteAccount();
               const set = S.set, gf = S.gifts; S = fresh(); S.set = set; S.gifts = gf; S.prof.a = Math.floor(Math.random() * 24); runClear('*');
               cloudUid = null; lastPub = '';
-              try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
+              try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } nfSoon();
               await Cloud.signOut().catch(() => {});
             }, () => { applyStyle(); closeModal(); show('home'); toast(t('delDone'), 3500); });
           },
@@ -2068,6 +2083,189 @@
   $('rk-acc').addEventListener('click', () => { Sound.click(); accountModal(); });
   if (window.Cloud && Cloud.ok) { Cloud.onUser(onCloudUser); Cloud.start(); }
   document.addEventListener('visibilitychange', () => { if (document.hidden && cloudOn) { clearTimeout(cloudT); cloudPush(); } });
+
+  // ——— التذكيرات (تطبيق أندرويد فقط؛ نسخة الويب ما فيها شي من هالقسم) ———
+  // اللعبة بتحسب «خطة» التذكيرات الجاية بنصوصها النهائية بلغة اللاعب وبتسلّمها للتطبيق (AndroidBridge.notifPlan)،
+  // والتطبيق بس بيخزّنها وبيعرضها بوقتها (Notif.java). الخطة بتنعمل من جديد بعد كل حفظ وعند كل فتح وإغلاق،
+  // فاللي عمله اللاعب (حلّ التحدي، أخد الهدية، رجع يلعب) بيلغي تذكيره تلقائياً.
+  // القواعد: إشعار واحد باليوم كحد أقصى وثلاثة بالأسبوع، ولا شي بعد cut (21:00). الموعد بعد ساعة لعب اللاعب المعتادة
+  // بـ 75 دقيقة (بتتعلّمها اللعبة عالجهاز)، وآخره last (19:45) لأن منبّه أندرويد ممكن يتأخر لحد ساعة.
+  // لاعب المسا المتأخر (موعده بعد last) ما بيتذكّر بكرا: أول تذكير إله بعد يوم غياب كامل.
+  // التسلسل بعد آخر فتح: اليوم (السلسلة بخطر بس)، بكرا (السلسلة أو هدية الحضور)، +3 و+7 (تذكير عودة)، وبعدها سكوت.
+  // إعدادات عن بُعد بملف الترند (on/off/last/cut/cap7، trend.js) = مفتاح إيقاف. بيانات هالقسم عالجهاز بس (siham.notif).
+  const NF_DEF = { last: 1185, cut: 1260, cap7: 3 };
+  const NF_TIMES = [540, 720, 900, 1020, 1080, 1140, 1185];   // خيارات «وقت التذكير» (دقيقة من اليوم)
+  const nfSave = () => { try { localStorage.setItem(NF_KEY, JSON.stringify(NF.d)); } catch (e) { /* ignore */ } };
+  const nfState = () => { try { return String(NATIVE.notifState() || 'ask'); } catch (e) { return 'ask'; } };
+  const pad2 = n => String(n).padStart(2, '0');
+  const dayAt = k => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + k); };
+  const dstr = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  function nfCfg() {
+    const r = Object.assign({}, NF_DEF, (window.Trend && Trend.notif && Trend.notif()) || {});
+    r.last = Math.max(600, Math.min(1320, r.last | 0));
+    r.cut = Math.max(r.last + 30, Math.min(1410, r.cut | 0));
+    r.cap7 = Math.max(1, Math.min(7, r.cap7 | 0));
+    r.off = Array.isArray(r.off) ? r.off : [];
+    return r;
+  }
+  /** عطلة نهاية الأسبوع حسب منطقة الهاتف (الجمعة والسبت بأغلب البلاد العربية): التذكير بيبلّش 10:00 بدل 15:00 (بعد المدرسة) */
+  let nfWk = null;
+  function nfWeekend(d) {
+    if (!nfWk) {
+      try { const L = new Intl.Locale(navigator.language || 'en'), w = L.getWeekInfo ? L.getWeekInfo() : L.weekInfo; if (w && Array.isArray(w.weekend) && w.weekend.length) nfWk = w.weekend; } catch (e) { /* ignore */ }
+      if (!nfWk) { let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* ignore */ } nfWk = TZ_LANG.ar.test(tz) && tz !== 'Asia/Dubai' ? [5, 6] : [6, 7]; }
+    }
+    return nfWk.includes(d.getDay() || 7);
+  }
+  /** بداية جلسة (فتح اللعبة، أو رجوع بعد نص ساعة بالخلفية): منسجّل الساعة، والأيام الأقدم وزنها أقل (×0.9 لكل يوم لعب) */
+  function nfSession() {
+    const now = new Date(), td = today();
+    if (!Array.isArray(NF.d.h) || NF.d.h.length !== 24) NF.d.h = new Array(24).fill(0);
+    if (NF.d.hd !== td) { NF.d.h = NF.d.h.map(v => Math.round(v * 900) / 1000); NF.d.hd = td; NF.d.days = (NF.d.days || 0) + 1; }
+    if (NF.d.h0 == null) NF.d.h0 = now.getHours();
+    NF.d.h[now.getHours()] += 1;
+    nfSave();
+  }
+  /** ساعة اللعب المعتادة (0–23)، أو null للاعب جديد (أقل من 3 أيام لعب) */
+  function nfUsual() {
+    const h = NF.d.h;
+    if (!Array.isArray(h) || h.length !== 24 || (NF.d.days || 0) < 3) return null;
+    let best = -1, hour = null;
+    for (let i = 0; i < 24; i++) { const v = h[(i + 23) % 24] / 4 + h[i] / 2 + h[(i + 1) % 24] / 4; if (v > best) { best = v; hour = i; } }
+    return hour;
+  }
+  /** موعد التذكير بعد k أيام: {m: دقيقة من اليوم، late: لاعب مسا متأخر} */
+  function nfSlot(k, c) {
+    if (Number.isInteger(NF.d.at)) return { m: Math.max(420, Math.min(c.last, NF.d.at)), late: false };   // وقت اختاره اللاعب
+    const u = nfUsual(), start = nfWeekend(dayAt(k)) ? 600 : 900;
+    let m = (u == null ? (NF.d.h0 == null ? 18 : NF.d.h0) : u) * 60 + 105, late = false;   // نص الساعة + 75 دقيقة
+    if (m > c.last) { late = u != null; m = c.last; }   // اللاعب الجديد بيتذكّر بكرا بكل الأحوال (آخر موعد)
+    if (m < start) m = start + 15;
+    return { m, late };
+  }
+  function nfText(key, v, n) {
+    const a = t(key), x = Array.isArray(a) && a[v];
+    if (!Array.isArray(x) || !x[0]) return null;
+    const f = s => String(s || '').replace('{n}', n == null ? '' : String(n));
+    return { t: f(x[0]), b: f(x[1]) };
+  }
+  /** الخطة: القنوات (بلغة اللعبة) + التذكيرات الجاية، كل واحد {k نوع، v صيغة، ch قناة، d تاريخ محلي، m من دقيقة، u لحد دقيقة، t، b، go شاشة} */
+  function nfPlan() {
+    const c = nfCfg(), on = !!(NF.d.ok && c.on !== 0);
+    const plan = { v: 1, on, cap7: c.cap7, ch: [], items: [] };
+    const chs = t('nfCh');
+    ['daily', 'gift', 'back'].forEach((id, i) => { const x = Array.isArray(chs) && chs[i]; if (x) plan.ch.push({ id, n: x[0], d: x[1] }); });
+    if (!on) return plan;
+    const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+    const item = (k, m, type, key, vs, n, ch, go) => {
+      if (c.off.includes(type) || (ch === 'back' && NF.d.back === 0)) return;
+      const d = dayAt(k), v = vs[Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % vs.length];   // الصيغة بتتبدّل كل يوم
+      const x = nfText(key, v, n);
+      if (x) plan.items.push({ k: type, v, ch, d: dstr(d), m, u: c.cut, t: x.t, b: x.b, go: typeof go === 'function' ? go(v) : go });
+    };
+    const st = S.daily.streak || 0, best = mp('dailyBest');
+    const streak = (k, m) => {   // السلسلة st بتنكسر إذا ما انلعب تحدي هداك اليوم؛ قبل ميدالية «المواظب» بيوم: نص الميدالية
+      const goal = [7, 30, 100].find(x => x === st + 1 && best < x);
+      if (goal) item(k, m, 'medal', 'nfMedal', [0, 1, 2], goal, 'daily', 'daily');
+      else item(k, m, 'streak', 'nfStreak', [0, 1, 2], st, 'daily', 'daily');
+    };
+    const gift = (k, m) => {
+      if ((S.level || 1) < 2) return;
+      const cont = k === 1 && S.login.last === today();   // ما فوّت يوم: منعرف رقم هدية بكرا بالدورة
+      item(k, m, 'gift', 'nfGift', cont ? [0, 1, 2] : [0, 2], cont ? (S.login.day % LOGIN.length) + 1 : null, 'gift', 'home');
+    };
+    const s0 = nfSlot(0, c), s1 = nfSlot(1, c);
+    // اليوم: اللاعب فاتح اللعبة وما لعب تحدي اليوم، وسلسلته من مبارح بخطر
+    if (S.daily.last === yesterday() && st >= 2 && !s0.late) { const m = Math.max(s0.m, nowM + 90); if (m <= c.last) streak(0, m); }
+    if (!s1.late) {
+      if (S.daily.last === today() && st >= 2) streak(1, s1.m); else gift(1, s1.m);
+      item(3, nfSlot(3, c).m, 'back', 'nfBack3', [0, 1], S.level, 'back', 'run');
+    } else {
+      gift(2, nfSlot(2, c).m);
+      item(4, nfSlot(4, c).m, 'back', 'nfBack3', [0, 1], S.level, 'back', 'run');
+    }
+    item(7, nfSlot(7, c).m, 'back', 'nfBack7', (S.level || 1) >= 2 ? [0, 1] : [1], null, 'back', v => v === 1 ? 'zen' : 'home');
+    return plan;
+  }
+  /** نبعت الخطة للتطبيق (force: حتى لو ما تغيّرت — عند الفتح والإغلاق، لأن التطبيق بيتجاهل خطة أقدم من آخر فتح) */
+  function nfSync(force) {
+    clearTimeout(NF.t);
+    if (!NF.api) return;
+    let json;
+    try { json = JSON.stringify(nfPlan()); } catch (e) { return; }
+    if (!force && json === NF.last) return;
+    NF.last = json;
+    try { NATIVE.notifPlan(json); } catch (e) { /* ignore */ }
+  }
+  /** اللاعب وافق (من البطاقة أو الإعدادات): إذن النظام إذا لازم */
+  function nfEnable() {
+    NF.d.ok = 1; NF.d.ans = 'y'; nfSave();
+    const st = nfState();
+    if (st === 'on') { toast(t('nfOn')); nfSync(true); }
+    else if (st === 'ask') { try { NATIVE.notifAsk(); } catch (e) { /* ignore */ } }
+    else { toast(t('nfOff'), 3000); try { NATIVE.notifSettings(); } catch (e) { /* ignore */ } }
+    if (current === 'settings') nfUI();
+  }
+  window.__notifEvent = (type, st) => {
+    if (type !== 'perm') return;
+    if (st === 'on' && NF.d.ok) toast(t('nfOn'));
+    nfSync(true);
+    if (current === 'settings') nfUI();
+  };
+  function nfCardDue() {
+    if (!NF.api || NF.d.ok || (S.wins || 0) < 3 || G.mode === 'gift') return false;
+    const n = NF.d.askN || 0;
+    if (n >= 2 || nfState() === 'blocked') return false;
+    return n === 0 || (Date.now() - (NF.d.askAt || 0) > 3 * 864e5 && (G.mode === 'daily' || (S.login.day || 0) >= 3));
+  }
+  /** فتح اللعبة من تذكير: الشاشة المناسبة (بدون ما نقطع نافذة مهمة) */
+  function nfRoute(r) {
+    if (!r || langOpen) return;
+    if (current === 'game' && (engine.won || (modalOpen && modalOpen.locked))) return;
+    if (current === 'game') runSave();
+    if (r === 'daily' && S.daily.last !== today()) startDaily();
+    else if (r === 'run' && runLoad()) resumeRun();
+    else if (r === 'zen') startZen();
+    else if (current !== 'home') { if (modalOpen && !modalOpen.locked) closeModal(); show('home'); }
+  }
+  window.__notifOpen = r => nfRoute(String(r || ''));
+  function nfBoot() {
+    if (!NF.api) return;
+    nfSession();
+    let r = '';
+    try { r = String(NATIVE.notifTakeOpen() || ''); } catch (e) { /* ignore */ }
+    nfSync(true);
+    if (r) nfRoute(r);
+  }
+  /** سطور الإعدادات: «التذكيرات اليومية» + (لما تكون شغّالة) «تذكيرات العودة» و«وقت التذكير» */
+  function nfUI() {
+    const has = !!NF.api, st = has ? nfState() : 'off', on = has && !!NF.d.ok && st === 'on';
+    $('set-nf').classList.toggle('hidden', !has);
+    $('set-nfb').classList.toggle('hidden', !on);
+    $('set-nft').classList.toggle('hidden', !on);
+    if (!has) return;
+    $('set-nf-on').checked = on;
+    $('set-nf-sub').textContent = NF.d.ok && st !== 'on' ? t('nfOff') : t('nfRowSub');
+    $('set-nfb-on').checked = NF.d.back !== 0;
+    const loc = S.set.lang === 'ar' ? 'ar-u-nu-latn' : S.set.lang, last = nfCfg().last;
+    const fmt = m => { try { return new Intl.DateTimeFormat(loc, { hour: 'numeric', minute: '2-digit' }).format(new Date(2000, 0, 1, Math.floor(m / 60), m % 60)); } catch (e) { return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60); } };
+    const sel = $('set-nft-v');
+    sel.innerHTML = `<option value="auto">${esc(t('nfAuto'))}</option>` + NF_TIMES.filter(m => m <= last).map(m => `<option value="${m}">${esc(fmt(m))}</option>`).join('');
+    sel.value = Number.isInteger(NF.d.at) && NF_TIMES.includes(NF.d.at) && NF.d.at <= last ? String(NF.d.at) : 'auto';
+  }
+  $('set-nf-on').addEventListener('change', e => { if (e.target.checked) nfEnable(); else { NF.d.ok = 0; nfSave(); nfSync(true); nfUI(); } });
+  $('set-nfb-on').addEventListener('change', e => { NF.d.back = e.target.checked ? 1 : 0; nfSave(); nfSync(true); });
+  $('set-nft-v').addEventListener('change', e => { const v = e.target.value; if (v === 'auto') delete NF.d.at; else NF.d.at = +v; nfSave(); nfSync(true); });
+  if (NF.api) {
+    const pP = window.__appPause, pR = window.__appResume;
+    window.__appPause = () => { NF.hidAt = Date.now(); nfSync(true); if (pP) pP(); };
+    window.__appResume = () => {
+      if (NF.hidAt && Date.now() - NF.hidAt > 30 * 60e3) nfSession();
+      NF.hidAt = 0; nfSync(true);
+      if (current === 'settings') nfUI();
+      if (pR) pR();
+    };
+  }
 
   // ——— تحديث اللعبة من داخلها (تطبيق أندرويد من Google Play فقط) ———
   // التطبيق بيسأل Google Play إذا في نسخة أحدث. إذا في: زر صغير بالرئيسية وسطر بالإعدادات موجودين دائماً،
@@ -2208,7 +2406,7 @@
   $('set-install-x').addEventListener('click', () => { Sound.click(); pwaHidden = true; pwaUI(); try { localStorage.setItem(PWA_HIDE, '1'); } catch (e) { /* ignore */ } });
 
   // للاختبار
-  window.__siham = { engine, G, S: () => S, runLoad, runClear, resumeRun, startLevel, startDaily, startZen, idleNudge, startPack, startGift, decodeGift, openChest, maybeLogin, show, accountModal, mergeSave, Upd, maybeUpdate, updModal, setLang: c => { S.set.lang = c; applyI18n(); show(current); }, langPick };
+  window.__siham = { nf: { plan: () => nfPlan(), sync: nfSync, d: () => NF.d, route: nfRoute, card: () => nfCardDue(), slot: k => nfSlot(k, nfCfg()) }, engine, G, S: () => S, runLoad, runClear, resumeRun, startLevel, startDaily, startZen, idleNudge, startPack, startGift, decodeGift, openChest, maybeLogin, show, accountModal, mergeSave, Upd, maybeUpdate, updModal, setLang: c => { S.set.lang = c; applyI18n(); show(current); }, langPick };
 
   $('set-version').textContent = 'Siham ' + VERSION;   // رقم النسخة من index.html (المكان الوحيد)
   // أول تشغيل: لغة الهاتف إذا عنا ياها = بلا سؤال. وإلا تخمين من البلد = القائمة بتنفتح بهاللغة ومعلّمة. وإلا القائمة بالإنجليزي
@@ -2220,7 +2418,7 @@
   }
   applyI18n(); applyTheme(); applyStyle();
   // أول تشغيل: اللغة قبل أي شي (هدية الدخول، نوافذ الرئيسية، رابط هدية)
-  const boot = () => { show('home'); checkGift(); setTimeout(trendRefresh, 1500); };
+  const boot = () => { show('home'); nfBoot(); checkGift(); setTimeout(trendRefresh, 1500); };
   if (S.set.lp === 0) langPick(true, boot, langGuess); else boot();
   window.addEventListener('hashchange', checkGift);
 })();
