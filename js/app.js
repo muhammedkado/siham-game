@@ -1272,6 +1272,21 @@
     requestAnimationFrame(() => drawArt($('m-pic'), G.mode === 'gift' ? null : sp.pic, sp.w || sp.f, sp.mirror, 'full', G.level));
     };
     if (newMedals.length) medalCeremony(newMedals, () => showWin(false)); else showWin(false);
+    if (W.firstClear && !nfAsk) reviewAsk();
+  }
+
+  /* v3.19: طلب التقييم داخل تطبيق أندرويد (Play In-App Review) مرة وحدة: بعد فوز أول مرة بالمراحل 8–12
+   * (مو بعد خسارة أو خروج، ولا مع بطاقة التذكيرات). Google هي يلي بتقرر إذا بتظهر النافذة؛ بالويب ما بيعمل شي */
+  const REVIEW_KEY = 'siham.rv';
+  function reviewAsk() {
+    if (!NATIVE || typeof NATIVE.askReview !== 'function' || G.mode !== 'journey' || G.usedChance || G.n < 8 || G.n > 12) return;
+    try { if (localStorage.getItem(REVIEW_KEY)) return; } catch (e) { return; }
+    const n = G.n;
+    // بعد ما تبيّن شاشة الفوز؛ إذا كمّل اللاعب لمرحلة تانية بسرعة منأجّلها لفوز جاي (لسا ضمن 8–12)
+    setTimeout(() => {
+      if (!modalOpen || current !== 'game' || G.n !== n) return;
+      try { localStorage.setItem(REVIEW_KEY, String(n)); NATIVE.askReview(); } catch (e) { /* ignore */ }
+    }, 1800);
   }
 
   function onLose() {
