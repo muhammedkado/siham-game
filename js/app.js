@@ -728,6 +728,8 @@
    * المستوى بيتثبّت لليوم أول ما يبدأ اللاعب التحدي (S.daily.bd/b)، حتى لو فتح مرحلة جديدة بنص اليوم
    * ما بتتغير رقعته ولا لوحته. ويوم التحديث: إذا كان بلّش أو خلّص تحدي اليوم بنسخة قديمة بيضل على «صعب جداً». */
   const DAILY_DIFF = ['normal', 'hard', 'insane'];
+  // نتيجة العادي/الصعب على مفتاح خاص (d{اليوم}-b0 / -b1): نسخة 3.18 بتنشر S.rec['d'+اليوم] على لوحة «صعب جداً» وما بتعرف المستوى
+  const dKey = (td, b) => 'd' + td + (b === 0 || b === 1 ? '-b' + b : '');
   function dailyBand(lock) {
     const td = today(), d = S.daily;
     if (d.bd === td && (d.b === 0 || d.b === 1 || d.b === 2)) return d.b;
@@ -1169,10 +1171,11 @@
     const wid = window.Cloud ? Cloud.weekId() : '';
     if (!S.wk || S.wk.id !== wid) S.wk = { id: wid, s: 0 };
     S.wk.s += score;
-    const rk = G.mode === 'journey' ? 'j' + G.n : G.mode === 'daily' ? 'd' + td : packId ? 'p' + packId : null;
+    const dB = G.mode === 'daily' ? G.level.spec.band : null;   // مستوى الرقعة يلي انلعبت فعلاً (حتى لو خلصت بعد نص الليل)
+    const rk = G.mode === 'journey' ? 'j' + G.n : G.mode === 'daily' ? dKey(td, dB) : packId ? 'p' + packId : null;
     const prev = rk && S.rec[rk];
     const newScore = !!rk && !!prev && score > prev.s, newTime = !!rk && !!prev && ms < prev.t;
-    if (rk) S.rec[rk] = Object.assign({ s: Math.max(score, prev ? prev.s : 0), t: Math.min(ms, prev ? prev.t : ms) }, G.mode === 'daily' ? { b: dailyBand() } : null);
+    if (rk) S.rec[rk] = Object.assign({ s: Math.max(score, prev ? prev.s : 0), t: Math.min(ms, prev ? prev.t : ms) }, G.mode === 'daily' ? { b: dB } : null);
     if (!firstClear && G.mode !== 'daily' && (newScore || newTime)) earn.push([t('cRecord'), ECON.record]);
     if (G.giftCoins && window.Holiday) earn.push(['🎁 ' + Holiday.T('gift'), G.giftCoins]);   // انحسبت وقت طلع السهم، هون بس منعرضها
     const coinsWon = earn.reduce((a, e) => a + e[1], 0);
@@ -1957,9 +1960,9 @@
     data.pt = tok;
     S.pend = (S.pend || []).filter(x => x.u === uid).slice(-3).concat(Object.assign(syncOf(data, uid), { k: tok }));
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
-    const who = { n: myName(), a: S.prof.a % AVATARS.length }, td = today(), dr = S.rec['d' + td], sc = totalScore();
+    const who = { n: myName(), a: S.prof.a % AVATARS.length }, td = today(), dr = [0, 1, 2].map(b => S.rec[dKey(td, b)]), sc = totalScore();
     const md = medalPub();
-    const pub = JSON.stringify([who, sc, S.level, S.wk, dr && dr.t, dr && dr.b, md]);
+    const pub = JSON.stringify([who, sc, S.level, S.wk, dr.map(r => r && r.t), md]);
     pushing = (async () => {
       await Cloud.save(JSON.stringify(data));
       // السحابة صارت متل هالنسخة: هي نقطة الأساس للدمج الجاي (بدون save() لحتى ما نعيد الرفع)
@@ -1972,7 +1975,7 @@
         // المرحلة مع صفوف الأسبوع واليوم؛ إذا القواعد رفضت الحقل نرسل بدونه (النتيجة تُنشر دائماً)
         const lvFn = fn => row => lvRulesOk ? fn(Object.assign({}, row, { l: S.level })).catch(() => fn(row).then(x => { lvRulesOk = false; return x; })) : fn(row);
         if (S.wk && S.wk.id === Cloud.weekId() && S.wk.s > 0) pubRow(lvFn(Cloud.week), Object.assign({ s: S.wk.s }, who));
-        if (dr && dr.t >= 3000) pubRow(lvFn(row => Cloud.day(row, dr.b == null ? 2 : dr.b)), Object.assign({ t: Math.round(dr.t) }, who));
+        dr.forEach((r, b) => { if (r && r.t >= 3000) pubRow(lvFn(row => Cloud.day(row, b)), Object.assign({ t: Math.round(r.t) }, who)); });
         await Promise.all(jobs);
         lastPub = pub;
         for (const k in rkCache) delete rkCache[k];
@@ -2137,7 +2140,7 @@
       list.innerHTML = rows.length ? rows.map((r, i) => `<div class="rk-row ${r.id === uid ? 'me' : ''} ${i < 3 ? 'top' : ''}" data-rk="${i}"><span class="rk-n">${medal(i)}</span><span class="rk-av">${av(r.a)}</span><span class="rk-who"><b class="rk-name" dir="auto">${esc(r.n)}</b>${rkLv(r.id === uid ? S.level : r.l)}</span>${rkMedal(r.id === uid ? medalPub() : r)}<span class="rk-v">${val(r)}</span></div>`).join('')
         : `<p class="rk-empty">🏆<br>${t('rkEmpty')}</p>`;
       list.querySelectorAll('[data-rk]').forEach(el => el.addEventListener('click', () => { const r = rows[+el.dataset.rk]; Sound.click(); playerCard(r.id === uid ? Object.assign({}, r, medalPub(), { n: myName(), a: S.prof.a }) : r); }));
-      const mine = tab === 'all' ? totalScore() : tab === 'week' ? (S.wk && S.wk.id === Cloud.weekId() ? S.wk.s : 0) : (S.rec['d' + today()] || {}).t;
+      const mine = tab === 'all' ? totalScore() : tab === 'week' ? (S.wk && S.wk.id === Cloud.weekId() ? S.wk.s : 0) : (S.rec[dKey(today(), band)] || {}).t;
       const inTop = rows.findIndex(r => r.id === uid);
       if (!mine) { me.innerHTML = `<div class="rk-row me"><span class="rk-n">–</span><span class="rk-av">${av(S.prof.a)}</span><span class="rk-who"><b class="rk-name" dir="auto">${esc(myName())}</b>${rkLv(S.level)}</span><span class="rk-v small">${tab === 'day' ? t('rkPlayDaily') : t('rkPlay')}</span></div>`; return; }
       const pos = inTop >= 0 ? inTop + 1 : await Cloud.rank(tab, mine, band);
