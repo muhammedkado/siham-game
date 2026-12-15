@@ -35,7 +35,7 @@
   // v3.19: لوحة يومية لكل مستوى من التحدي، حتى ما يتنافس يلي لعب العادي مع يلي لعب الصعب جداً.
   // الصعب جداً (2) بيضل على days/{اليوم} متل 3.18 (النسخ القديمة بتلعب نفس الرقعة)، والعادي/الصعب على days/{اليوم}-b0 و-b1
   const DAY_SUF = ['-b0', '-b1', ''];
-  const dayDoc = (band, id) => (id || dayId()) + (DAY_SUF[band] || '');
+  const dayDoc = (band, id) => (id || dayId()) + (band === 0 || band === 1 ? DAY_SUF[band] : '');   // بس 0 أو 1 (مو خصائص المصفوفة متل 'length')
 
   function info() {
     if (!user) return null;
