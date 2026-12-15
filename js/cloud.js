@@ -27,11 +27,15 @@
   }
   const put = (path, obj, tk) => req('PATCH', path, { fields: Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, enc(v)])) }, tk);
   const rows = r => (r || []).filter(x => x.document).map(x => Object.assign({ id: x.document.name.split('/').pop() }, dec(x.document.fields)));
-  const coll = kind => kind === 'all' ? ['', 'board', 's'] : kind === 'week' ? ['/weeks/' + weekId(), 'p', 's'] : ['/days/' + dayId(), 'p', 't'];
+  const coll = (kind, band) => kind === 'all' ? ['', 'board', 's'] : kind === 'week' ? ['/weeks/' + weekId(), 'p', 's'] : ['/days/' + dayDoc(band), 'p', 't'];
 
   // معرّف الأسبوع = تاريخ يوم الاثنين (UTC)؛ اليوم = التاريخ المحلي مثل التحدي اليومي
   function weekId(d) { d = d || new Date(); const k = (d.getUTCDay() + 6) % 7; return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - k)).toISOString().slice(0, 10); }
   function dayId() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  // v3.19: لوحة يومية لكل مستوى من التحدي، حتى ما يتنافس يلي لعب العادي مع يلي لعب الصعب جداً.
+  // الصعب جداً (2) بيضل على days/{اليوم} متل 3.18 (النسخ القديمة بتلعب نفس الرقعة)، والعادي/الصعب على days/{اليوم}-b0 و-b1
+  const DAY_SUF = ['-b0', '-b1', ''];
+  const dayDoc = (band, id) => (id || dayId()) + (DAY_SUF[band] || '');
 
   function info() {
     if (!user) return null;
@@ -47,7 +51,7 @@
     const oldTk = wasGuest ? await old.getIdToken().catch(() => null) : null;
     const res = await fn();
     if (wasGuest && auth.currentUser && auth.currentUser.uid !== old.uid) {
-      if (oldTk) await Promise.all(['/board/', '/weeks/' + weekId() + '/p/', '/days/' + dayId() + '/p/'].map(p => req('DELETE', p + old.uid, null, oldTk).catch(() => {})));
+      if (oldTk) await Promise.all(['/board/', '/weeks/' + weekId() + '/p/', '/days/' + dayId() + '/p/', '/days/' + dayDoc(0) + '/p/', '/days/' + dayDoc(1) + '/p/'].map(p => req('DELETE', p + old.uid, null, oldTk).catch(() => {})));
       // نحذف حساب الضيف القديم عبر REST (user.delete() في المكتبة يسجّل خروج الحساب الحالي أيضاً)
       if (oldTk) fetch('https://identitytoolkit.googleapis.com/v1/accounts:delete?key=' + CFG.apiKey, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: oldTk }) }).catch(() => {});
     }
@@ -135,6 +139,7 @@
       const names = ['users/' + uid, 'board/' + uid], iso = t => new Date(t).toISOString().slice(0, 10);
       for (let t = Date.UTC(2026, 10, 1), end = Date.now() + 2 * 864e5; t <= end; t += 864e5) {
         names.push('days/' + iso(t) + '/p/' + uid);
+        if (t >= Date.UTC(2026, 11, 1)) DAY_SUF.slice(0, 2).forEach(x => names.push('days/' + iso(t) + x + '/p/' + uid));
         if (new Date(t).getUTCDay() === 1) names.push('weeks/' + iso(t) + '/p/' + uid);
       }
       const base = 'projects/' + CFG.projectId + '/databases/(default)/documents/';
@@ -158,10 +163,11 @@
     save(json) { return user ? put('/users/' + user.uid, { save: json, v: Date.now() }) : Promise.resolve(); },
     board(row) { return user ? put('/board/' + user.uid, row) : Promise.resolve(); },
     week(row) { return user ? put('/weeks/' + weekId() + '/p/' + user.uid, row) : Promise.resolve(); },
-    day(row) { return user ? put('/days/' + dayId() + '/p/' + user.uid, row) : Promise.resolve(); },
-    /** أفضل 50 في لوحة: kind = all | week | day */
-    async top(kind, n) {
-      const [par, col, f] = coll(kind);
+    /** band: مستوى التحدي اليومي (0 عادي، 1 صعب، 2 أو بدون = صعب جداً) */
+    day(row, band) { return user ? put('/days/' + dayDoc(band) + '/p/' + user.uid, row) : Promise.resolve(); },
+    /** أفضل 50 في لوحة: kind = all | week | day (ولليوم: band) */
+    async top(kind, n, band) {
+      const [par, col, f] = coll(kind, band);
       return rows(await req('POST', par + ':runQuery', { structuredQuery: { from: [{ collectionId: col }], orderBy: [{ field: { fieldPath: f }, direction: kind === 'day' ? 'ASCENDING' : 'DESCENDING' }], limit: n || 50 } }));
     },
     /** عدد صفوف لوحة "الكل" التي تحقق شرطاً (لنسبة ندرة الميداليات) */
@@ -171,8 +177,8 @@
       return a && a.c ? +a.c.integerValue : 0;
     },
     /** ترتيبي = عدد من هم أفضل مني + 1 */
-    async rank(kind, val) {
-      const [par, col, f] = coll(kind);
+    async rank(kind, val, band) {
+      const [par, col, f] = coll(kind, band);
       const r = await req('POST', par + ':runAggregationQuery', { structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: col }], where: { fieldFilter: { field: { fieldPath: f }, op: kind === 'day' ? 'LESS_THAN' : 'GREATER_THAN', value: enc(val) } } }, aggregations: [{ alias: 'c', count: {} }] } });
       const a = r && r[0] && r[0].result && r[0].result.aggregateFields;
       return (a && a.c ? +a.c.integerValue : 0) + 1;

@@ -273,7 +273,7 @@
     $('h-resume').classList.toggle('hidden', !run);
     $('home').classList.toggle('has-resume', !!run);   // زر «متابعة» بياخد مكان صورة اللوحة القادمة بالشاشات القصيرة
     if (run) { $('h-resume-t').textContent = t('resume') + ' · ' + runTitle(run); $('h-resume-p').textContent = run.pct + '%'; }
-    $('h-daily').innerHTML = S.daily.last === today() ? t('dailyDone') : (S.daily.streak > 0 && S.daily.last === yesterday() ? icon('i-fire') + ' ' + t('streak') + ' ' + S.daily.streak : t('dailyHard').replace('{n}', Gen.dailyIndex(today()) + 1));
+    $('h-daily').innerHTML = S.daily.last === today() ? t('dailyDone') : (S.daily.streak > 0 && S.daily.last === yesterday() ? icon('i-fire') + ' ' + t('streak') + ' ' + S.daily.streak : dailyLabel());
   }
 
   // ——— المراحل ———
@@ -711,11 +711,28 @@
     $('g-title').textContent = g.name;
     launch(Gen.makeLevel(Gen.customSpec(g)), 3, false, runFor('gift', g.id));
   }
+  /* v3.19: التحدي اليومي على قد مستوى اللاعب (3 مستويات، نفس الرقعة لكل اللاعبين بنفس المستوى باليوم نفسه).
+   * المستوى بيتثبّت لليوم أول ما يبدأ اللاعب التحدي (S.daily.bd/b)، حتى لو فتح مرحلة جديدة بنص اليوم
+   * ما بتتغير رقعته ولا لوحته. ويوم التحديث: إذا كان بلّش أو خلّص تحدي اليوم بنسخة قديمة بيضل على «صعب جداً». */
+  const DAILY_DIFF = ['normal', 'hard', 'insane'];
+  function dailyBand(lock) {
+    const td = today(), d = S.daily;
+    if (d.bd === td && (d.b === 0 || d.b === 1 || d.b === 2)) return d.b;
+    const old = d.last === td || (S.rec['d' + td] && S.rec['d' + td].b == null) || !!runsAll()['daily:' + td];
+    const b = old ? 2 : Gen.dailyBandOf(S.level);
+    if (lock) { d.bd = td; d.b = b; save(); }
+    return b;
+  }
+  function dailyLabel() {
+    const b = dailyBand(), n = Gen.dailyIndex(today()) + 1;
+    return b === 2 ? t('dailyHard').replace('{n}', n) : (t('dailyBand')[b] || t('dailyHard')).replace('{n}', n);
+  }
   function startDaily() {
     G.mode = 'daily'; G.n = 0;
+    const b = dailyBand(true);
     $('g-title').textContent = t('dailyDay').replace('{n}', Gen.dailyIndex(today()) + 1);
-    launch(Gen.makeLevel(Gen.dailySpec(today())), 3, false, runFor('daily'));
-    $('g-diff').textContent = G.diffLabel = t('insane');
+    launch(Gen.makeLevel(Gen.dailySpec(today(), b)), 3, false, runFor('daily'));
+    $('g-diff').textContent = G.diffLabel = t(DAILY_DIFF[b]);
   }
   /** run: جولة استرخاء محفوظة نكمّلها (وإلا لوحة عشوائية جديدة) */
   function startZen(run) {
@@ -1139,7 +1156,7 @@
     const rk = G.mode === 'journey' ? 'j' + G.n : G.mode === 'daily' ? 'd' + td : packId ? 'p' + packId : null;
     const prev = rk && S.rec[rk];
     const newScore = !!rk && !!prev && score > prev.s, newTime = !!rk && !!prev && ms < prev.t;
-    if (rk) S.rec[rk] = { s: Math.max(score, prev ? prev.s : 0), t: Math.min(ms, prev ? prev.t : ms) };
+    if (rk) S.rec[rk] = Object.assign({ s: Math.max(score, prev ? prev.s : 0), t: Math.min(ms, prev ? prev.t : ms) }, G.mode === 'daily' ? { b: dailyBand() } : null);
     if (!firstClear && G.mode !== 'daily' && (newScore || newTime)) earn.push([t('cRecord'), ECON.record]);
     if (G.giftCoins && window.Holiday) earn.push(['🎁 ' + Holiday.T('gift'), G.giftCoins]);   // انحسبت وقت طلع السهم، هون بس منعرضها
     const coinsWon = earn.reduce((a, e) => a + e[1], 0);
@@ -1868,7 +1885,11 @@
     if (base) for (const k of SPEND) o[k] = Math.max(0, (b[k] || 0) + (a[k] || 0) - (base[k] || 0));
     o.own = { trail: uni(a.own && a.own.trail, b.own && b.own.trail), skin: uni(a.own && a.own.skin, b.own && b.own.skin) };
     o.rec = Object.assign({}, b.rec);
-    for (const k in a.rec || {}) { const x = a.rec[k], y = o.rec[k]; o.rec[k] = y ? { s: Math.max(x.s, y.s), t: Math.min(x.t, y.t) } : x; }
+    for (const k in a.rec || {}) {
+      const x = a.rec[k], y = o.rec[k], bx = x.b == null ? 2 : x.b, by = y && (y.b == null ? 2 : y.b);
+      // التحدي اليومي بمستويين مختلفين على جهازين: منحتفظ بنتيجة المستوى الأصعب (ما منخلط الأوقات)
+      o.rec[k] = !y ? x : bx !== by ? (bx > by ? x : y) : Object.assign({ s: Math.max(x.s, y.s), t: Math.min(x.t, y.t) }, x.b != null ? { b: x.b } : null);
+    }
     o.daily = newer(a.daily, b.daily, 'last'); o.login = newer(a.login, b.login, 'last');
     o.today = a.today && b.today && a.today.d === b.today.d ? { d: a.today.d, n: Math.max(a.today.n, b.today.n) } : newer(a.today, b.today, 'd');
     o.wk = a.wk && b.wk && a.wk.id === b.wk.id ? { id: a.wk.id, s: Math.max(a.wk.s, b.wk.s) } : newer(a.wk, b.wk, 'id');
@@ -1891,7 +1912,7 @@
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
     const who = { n: myName(), a: S.prof.a % AVATARS.length }, td = today(), dr = S.rec['d' + td], sc = totalScore();
     const md = medalPub();
-    const pub = JSON.stringify([who, sc, S.level, S.wk, dr && dr.t, md]);
+    const pub = JSON.stringify([who, sc, S.level, S.wk, dr && dr.t, dr && dr.b, md]);
     pushing = (async () => {
       await Cloud.save(JSON.stringify(data));
       // السحابة صارت متل هالنسخة: هي نقطة الأساس للدمج الجاي (بدون save() لحتى ما نعيد الرفع)
@@ -1904,7 +1925,7 @@
         // المرحلة مع صفوف الأسبوع واليوم؛ إذا القواعد رفضت الحقل نرسل بدونه (النتيجة تُنشر دائماً)
         const lvFn = fn => row => lvRulesOk ? fn(Object.assign({}, row, { l: S.level })).catch(() => fn(row).then(x => { lvRulesOk = false; return x; })) : fn(row);
         if (S.wk && S.wk.id === Cloud.weekId() && S.wk.s > 0) pubRow(lvFn(Cloud.week), Object.assign({ s: S.wk.s }, who));
-        if (dr && dr.t >= 3000) pubRow(lvFn(Cloud.day), Object.assign({ t: Math.round(dr.t) }, who));
+        if (dr && dr.t >= 3000) pubRow(lvFn(row => Cloud.day(row, dr.b == null ? 2 : dr.b)), Object.assign({ t: Math.round(dr.t) }, who));
         await Promise.all(jobs);
         lastPub = pub;
         for (const k in rkCache) delete rkCache[k];
@@ -2050,18 +2071,20 @@
     renderRanksHead();
     document.querySelectorAll('#rk-tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === rkTab));
     const days = 7 - ((new Date().getUTCDay() + 6) % 7);
-    $('rk-note').textContent = rkTab === 'week' ? t('rkWeekNote').replace('{n}', days) : rkTab === 'all' ? t('rkAllNote') : t('rkDayNote');
+    // لوحة اليوم: لوحة مستوى تحدي اللاعب اليوم بس (عادي / صعب / صعب جداً)
+    const band = rkTab === 'day' ? dailyBand() : null, ck = rkTab === 'day' ? 'day' + band : rkTab;
+    $('rk-note').textContent = rkTab === 'week' ? t('rkWeekNote').replace('{n}', days) : rkTab === 'all' ? t('rkAllNote') : t('rkDayNote') + ' · ' + t(DAILY_DIFF[band]);
     const list = $('rk-list'), me = $('rk-me'), tab = rkTab;
     if (!window.Cloud || !Cloud.ok || navigator.onLine === false) { list.innerHTML = `<p class="rk-empty">📡<br>${t('rkOffline')}</p>`; me.innerHTML = ''; return; }
-    const c = rkCache[tab];
+    const c = rkCache[ck];
     if (!c) list.innerHTML = `<p class="rk-empty">${t('rkLoading')}</p>`;
     try {
       if (!c || force || Date.now() - c.at > 30000) {
         await cloudPush();
-        rkCache[tab] = { at: Date.now(), rows: (await Cloud.top(tab, 50)).map(cleanRow) };
+        rkCache[ck] = { at: Date.now(), rows: (await Cloud.top(tab, 50, band)).map(cleanRow) };
       }
       if (tab !== rkTab || current !== 'ranks') return;
-      const rows = rkCache[tab].rows, u = CU(), uid = u && u.uid;
+      const rows = rkCache[ck].rows, u = CU(), uid = u && u.uid;
       const val = r => tab === 'day' ? fmtT(r.t) : r.s.toLocaleString('en');
       const medal = i => i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1;
       list.innerHTML = rows.length ? rows.map((r, i) => `<div class="rk-row ${r.id === uid ? 'me' : ''} ${i < 3 ? 'top' : ''}" data-rk="${i}"><span class="rk-n">${medal(i)}</span><span class="rk-av">${av(r.a)}</span><span class="rk-who"><b class="rk-name" dir="auto">${esc(r.n)}</b>${rkLv(r.id === uid ? S.level : r.l)}</span>${rkMedal(r.id === uid ? medalPub() : r)}<span class="rk-v">${val(r)}</span></div>`).join('')
@@ -2070,13 +2093,13 @@
       const mine = tab === 'all' ? totalScore() : tab === 'week' ? (S.wk && S.wk.id === Cloud.weekId() ? S.wk.s : 0) : (S.rec['d' + today()] || {}).t;
       const inTop = rows.findIndex(r => r.id === uid);
       if (!mine) { me.innerHTML = `<div class="rk-row me"><span class="rk-n">–</span><span class="rk-av">${av(S.prof.a)}</span><span class="rk-who"><b class="rk-name" dir="auto">${esc(myName())}</b>${rkLv(S.level)}</span><span class="rk-v small">${tab === 'day' ? t('rkPlayDaily') : t('rkPlay')}</span></div>`; return; }
-      const pos = inTop >= 0 ? inTop + 1 : await Cloud.rank(tab, mine);
+      const pos = inTop >= 0 ? inTop + 1 : await Cloud.rank(tab, mine, band);
       if (tab !== rkTab) return;
       me.innerHTML = `<div class="rk-row me" data-me="1"><span class="rk-n">${pos}</span><span class="rk-av">${av(S.prof.a)}</span><span class="rk-who"><b class="rk-name"><bdi>${esc(myName())}</bdi> <small>(${t('rkYou')})</small></b>${rkLv(S.level)}</span>${rkMedal(medalPub())}<span class="rk-v">${tab === 'day' ? fmtT(mine) : mine.toLocaleString('en')}</span></div>`;
       me.querySelector('[data-me]').addEventListener('click', () => { Sound.click(); playerCard(Object.assign({ n: myName(), a: S.prof.a, l: S.level }, medalPub())); });
     } catch (e) {
       console.warn('ranks', e.message);
-      if (!rkCache[tab]) list.innerHTML = `<p class="rk-empty">📡<br>${t('rkOffline')}</p>`;
+      if (!rkCache[ck]) list.innerHTML = `<p class="rk-empty">📡<br>${t('rkOffline')}</p>`;
     }
   }
   document.querySelectorAll('#rk-tabs button').forEach(b => b.addEventListener('click', () => { Sound.click(); rkTab = b.dataset.v; renderRanks(); }));

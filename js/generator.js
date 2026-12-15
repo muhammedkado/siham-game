@@ -548,17 +548,36 @@
     return sp;
   }
 
-  function dailySpec(dateStr) {
+  /** مستويات التحدي اليومي (v3.19): 0 عادي (اللاعب قبل المرحلة 15)، 1 صعب (15–39)، 2 صعب جداً (40+ — نفس رقعة 3.18 بالضبط) */
+  const DAILY_BANDS = 3;
+  function dailyBandOf(level) { return level < 15 ? 0 : level < 40 ? 1 : 2; }
+  function dailySpec(dateStr, band) {
     const seed = hashStr('siham-daily-' + dateStr);
     const R = rng(seed);
     const pics = mainPics();
     const pic = pics[Math.floor(R() * pics.length)];
-    // صعب جداً ويصعب كل يوم: الرقعة تكبر، الأسهم أطول، وبأي لحظة سهم أو سهمين بس قابلين للحركة
     const day = dailyIndex(dateStr);
+    // نفس الصورة والقلب لكل المستويات باليوم نفسه (من نفس البذرة)، والرقعة بتختلف حسب المستوى
     const w = Math.min(36, 24 + Math.floor(day / 2) + Math.floor(R() * 3));
+    const mirror = R() < 0.5;
+    const b = band === 0 || band === 1 ? band : 2;
+    if (b < 2) {
+      const bs = hashStr('siham-daily-' + dateStr + '-b' + b), R2 = rng(bs);
+      const head = { daily: dateStr, day, band: b, pic: pic.id, mirror, seed: bs };
+      if (b === 0) {
+        // عادي: رقعة متوسطة وتوتر خفيف (متل مراحل 4–7)
+        const w0 = 15 + Math.floor(R2() * 4);
+        return Object.assign(head, { w: w0, tries: 6 }, arrowParams(w0, 6), { tension: 2, inside: 2, diff: 'normal' });
+      }
+      // صعب: سلسلة بسقف 3 متل مراحل 20–49
+      const w1 = 21 + Math.floor(R2() * 4);
+      return Object.assign(head, { w: w1, tries: 4 }, arrowParams(w1, 20),
+        { chain: 30, plug: true, tension: 2, inside: 2, cap: 3, relax: 6, maxExt: 14, plugLen: 6, bolt: 0.05, diff: 'hard' });
+    }
+    // صعب جداً ويصعب كل يوم: الرقعة تكبر، الأسهم أطول، وبأي لحظة سهم أو سهمين بس قابلين للحركة
     const chainLen = Math.min(9, 5 + Math.floor(day / 5));
-    return Object.assign({ daily: dateStr, day, pic: pic.id, w, mirror: R() < 0.5, seed, tries: 6 }, arrowParams(w, 30),
-      { chain: 40, cap: 2, chainLen, maxExt: 16 + chainLen * 2 });
+    return Object.assign({ daily: dateStr, day, band: 2, pic: pic.id, w, mirror, seed, tries: 6 }, arrowParams(w, 30),
+      { chain: 40, cap: 2, chainLen, maxExt: 16 + chainLen * 2, diff: 'insane' });
   }
   /** رقم اليوم منذ إطلاق التحدي اليومي الصعب (20 نوفمبر 2026 = اليوم 1) */
   function dailyIndex(dateStr) {
@@ -607,7 +626,7 @@
     return Object.assign({ custom: g.id, id: g.id, name: { ar: g.name, en: g.name }, board: g.board, seed: hashStr('siham-gift-' + g.id), tries: 3, love: true }, artParams(g.board.W));
   }
 
-  const api = { DIRS, rng, hashStr, buildBoard, fill, firstBlock, analyze, pressure, makeLevel, decorate, journeyPics, BOLT_FROM, BOMB_FROM, levelSpec, dailySpec, dailyIndex, zenSpec, difficultyOf, mainPics, setLevelPics, levelPic, packPics, packGroups, packBoard, packSpec, customSpec };
+  const api = { DIRS, rng, hashStr, buildBoard, fill, firstBlock, analyze, pressure, makeLevel, decorate, journeyPics, BOLT_FROM, BOMB_FROM, levelSpec, dailySpec, dailyIndex, dailyBandOf, DAILY_BANDS, zenSpec, difficultyOf, mainPics, setLevelPics, levelPic, packPics, packGroups, packBoard, packSpec, customSpec };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Gen = api;
 })(typeof window !== 'undefined' ? window : globalThis);
