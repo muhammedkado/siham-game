@@ -63,6 +63,14 @@
   // ——— أدوات ———
   // داخل تطبيق أندرويد: الاهتزاز ولون الأشرطة عبر جسر التطبيق (AndroidBridge)
   const NATIVE = window.AndroidBridge || null;
+  // v3.19: «حمّلها من Google Play» بس بمتصفح أندرويد (مو داخل التطبيق، ولا آيفون ولا كمبيوتر). خفيف، واللاعب بيقدر يخفيه
+  const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.siham.arrows';
+  const PLAY_WEB = !NATIVE && /Android/i.test(navigator.userAgent || '') && location.protocol !== 'file:';
+  const PLAY_HIDE = 'siham.playHide';
+  let playHidden = false;
+  try { playHidden = !!localStorage.getItem(PLAY_HIDE); } catch (e) { /* ignore */ }
+  const playOn = () => PLAY_WEB && !playHidden;
+  const playUrl = src => PLAY_URL + '&utm_source=siham-web&utm_campaign=' + src;
   // ——— الإعلانات (داخل تطبيق أندرويد فقط) ———
   // بانر في شاشات القوائم فقط، إعلان بين المراحل بحد أقصى مرة كل 3 مراحل ودقيقتين،
   // وإعلانات بمكافأة يختارها اللاعب بنفسه (تلميحات، عدسات، قلب إضافي، هدية الفوز)
@@ -271,6 +279,7 @@
     drawArt(cv, spec.pic, spec.w || spec.f, spec.mirror, 'full', Gen.buildBoard(PICTURES.find(p => p.id === spec.pic), spec.w || spec.f, spec.mirror));
     $('h-pack').textContent = Gen.packPics().filter(p => S.pack[p.id]).length + '/' + Gen.packPics().length;
     renderRank(); renderChestBar();
+    $('h-play').classList.toggle('hidden', !playOn());
     const run = runLoad();
     $('h-resume').classList.toggle('hidden', !run);
     $('home').classList.toggle('has-resume', !!run);   // زر «متابعة» بياخد مكان صورة اللوحة القادمة بالشاشات القصيرة
@@ -371,7 +380,9 @@
     let priv = false;
     try { priv = ADS && NATIVE.privacyRequired(); } catch (e) { /* ignore */ }
     $('set-privacy').classList.toggle('hidden', !priv);
-    $('set-apk').classList.toggle('hidden', !!NATIVE || location.protocol === 'file:');
+    // بمتصفح أندرويد: سطر Google Play بدل ملف APK
+    $('set-apk').classList.toggle('hidden', !!NATIVE || PLAY_WEB || location.protocol === 'file:');
+    $('set-play').classList.toggle('hidden', !playOn());
     updUI();
     document.querySelectorAll('#set-theme button').forEach(b => b.classList.toggle('on', b.dataset.v === S.set.theme));
     $('set-lang-v').textContent = langLabel(S.set.lang);
@@ -1060,6 +1071,7 @@
   const SITE = 'https://muhammedkado.github.io/siham-game/';
   // داخل تطبيق أندرويد ما في زر مشاركة: WebView ما بيشارك ملفات، وما في جسر مشاركة بالتطبيق
   const CAN_SHARE = !NATIVE;
+  const PLAY_IC = '<svg class="gp-ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#00d7fe" d="M3.6 1.8 13.4 12l-9.8 10.2c-.4-.2-.6-.7-.6-1.2V3c0-.5.2-1 .6-1.2z"/><path fill="#ffce00" d="m16.8 8.6-3.4 3.4 3.4 3.4 3.8-2.2c.9-.5.9-1.9 0-2.4z"/><path fill="#00f076" d="M3.6 1.8c.3-.2.8-.2 1.2 0l12 6.8-3.4 3.4z"/><path fill="#ff3a44" d="m13.4 12 3.4 3.4-12 6.8c-.4.2-.9.2-1.2 0z"/></svg>';
   /** hd=true: النسخة الناعمة يلي ظهرت لحظة الفوز (إذا جاهزة) مرسومة بمقاس البطاقة؛ وإلا بكسلات اللوحة، كل خانة مربع بعدد بكسلات صحيح (حادّة بلا تنعيم) */
   function shareCard(hd) {
     const L = G.level, sp = L.spec || {}, W = 1080, H = 1350, BOX = 780;
@@ -1228,7 +1240,8 @@
       <div class="m-more">${statsHtml}
       ${G.mode === 'zen' || love ? '' : nearHtml()}
       ${path}</div>
-      <div class="m-actions">${S.chestReady ? `<button class="btn chest-btn" data-a="chest">${icon('i-chest')} ${S.chestReady > 1 ? t('openChests').replace('{n}', chestWord(S.chestReady)) : t('openChest')}</button>` : ''}${nextBtn}${bonusBtn}${shareBtn}${homeBtn}</div>`,
+      <div class="m-actions">${S.chestReady ? `<button class="btn chest-btn" data-a="chest">${icon('i-chest')} ${S.chestReady > 1 ? t('openChests').replace('{n}', chestWord(S.chestReady)) : t('openChest')}</button>` : ''}${nextBtn}${bonusBtn}${shareBtn}${homeBtn}</div>
+      ${playOn() && G.mode !== 'gift' ? `<a class="m-play" href="${playUrl('win')}" target="_blank" rel="noopener">${PLAY_IC}${t('playGet')}</a>` : ''}`,
     {
       chest: () => openChest(false, () => showWin(true)),
       nfYes: () => { nfDone = true; const c = $('nf-card'); if (c) c.remove(); nfEnable('card'); },
@@ -2466,6 +2479,11 @@
   window.addEventListener('appinstalled', () => { pwaEvt = null; pwaUI(); });
   $('set-install-go').addEventListener('click', () => { Sound.click(); const e = pwaEvt; pwaEvt = null; pwaUI(); try { e.prompt(); } catch (err) { /* ignore */ } });
   $('set-install-x').addEventListener('click', () => { Sound.click(); pwaHidden = true; pwaUI(); try { localStorage.setItem(PWA_HIDE, '1'); } catch (e) { /* ignore */ } });
+  $('h-play').href = playUrl('home'); $('set-play-go').href = playUrl('settings');
+  $('h-play').addEventListener('click', () => Sound.click());
+  $('set-play-go').addEventListener('click', () => Sound.click());
+  // ✕ بالإعدادات: بيخفي الرابط من كل مكان (الرئيسية وشاشة الفوز كمان)
+  $('set-play-x').addEventListener('click', () => { Sound.click(); playHidden = true; renderSettings(); $('h-play').classList.add('hidden'); try { localStorage.setItem(PLAY_HIDE, '1'); } catch (e) { /* ignore */ } });
 
   // للاختبار
   window.__siham = { nf: { plan: () => nfPlan(), sync: nfSync, d: () => NF.d, route: nfRoute, card: () => nfCardDue(), slot: k => nfSlot(k, nfCfg()), run: () => nfRun() }, engine, G, S: () => S, runLoad, runClear, resumeRun, startLevel, startDaily, startZen, idleNudge, startPack, startGift, decodeGift, openChest, maybeLogin, show, accountModal, mergeSave, Upd, maybeUpdate, updModal, setLang: c => { S.set.lang = c; applyI18n(); show(current); }, langPick };

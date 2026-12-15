@@ -213,6 +213,16 @@ body[data-theme=dark] .pk.love{background:linear-gradient(135deg,#3d1d2b,#2a1a24
 .apk-row{text-decoration:none;color:var(--ink)}
 .apk-row b{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-size:20px}
 /* سطر «ثبّت اللعبة» (PWA): زر تثبيت + إخفاء */
+.gp-pill{text-decoration:none;color:var(--ink);gap:5px;padding:6px 10px;font-size:12.5px}
+.gp-pill b{font-weight:800;white-space:nowrap}
+.gp-ic{width:17px;height:17px;flex:none}
+@media (max-width:480px){.gp-pill{padding:6px 9px}.gp-pill b{display:none}}
+#set-play{gap:4px}
+.gp-row{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;text-decoration:none;color:var(--ink)}
+.gp-row b{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--card);flex:none}
+.gp-row b .gp-ic{width:24px;height:24px}
+.m-play{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:13px;font-weight:700;color:var(--sub);text-decoration:none}
+.m-play .gp-ic{width:15px;height:15px}
 .pwa-acts{display:flex;align-items:center;gap:4px;flex:none}
 .pwa-go{padding:8px 14px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-weight:800;font-size:14px}
 .pwa-x{width:34px;height:34px;border-radius:10px;color:var(--sub);font-size:15px}
