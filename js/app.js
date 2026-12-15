@@ -636,7 +636,7 @@
       else if (!info.auto) { const ub = engine.urgentBomb(); if (ub && ub.fuse <= 3) Sound.tick(ub.fuse); }
       updateBombChip(); guideBomb();
       runSave();
-      if (left === 0) engine.fit(true);   // آخر سهم: رجّع الزوم لوضعه الطبيعي
+      if (left === 0) { settleWin(); engine.fit(true); }   // آخر سهم: الفوز بينحفظ هلق، ورجّع الزوم لوضعه الطبيعي
     },
     onIgnite(b, start) {
       if (start) return;                 // بداية المرحلة أو الرجوع لها: launch بيحدّث العدّاد
@@ -747,7 +747,7 @@
     G.level = level; G.usedChance = false; G.combo = 0;
     G.streak = 0; G.best = 0; G.miss = 0; G.nudge = 0; G.calmShown = false; G.adHearts = 0; G.coinHearts = 0; G.bonus = 0; G.giftCoins = 0;
     clkReset(0); G.hintsUsed = 0; G.lensUsed = 0; G.misses = 0;
-    G.bombsOut = 0; G.zapBest = 0; G.resumedDead = false;
+    G.bombsOut = 0; G.zapBest = 0; G.resumedDead = false; G.win = null;
     hearts = zen ? 0 : heartsFor(level.arrows.length);
     G.maxHearts = hearts;
     applyStyle();
@@ -823,6 +823,7 @@
     else if (level.spec.intro === 'bomb') guideBomb();
   }
   function restart() {
+    if (engine.L && engine.left === 0 && !engine.over && (!engine.won || engine.winT > 0)) return;   // خلال حركة الفوز: النتيجة انحفظت وشاشة الفوز جاية
     runClear();
     if (G.mode === 'journey') startLevel(G.n);
     else if (G.mode === 'daily') startDaily();
@@ -1103,12 +1104,13 @@
     else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text + ' ' + SITE).then(() => toast(t('shareCopied')), () => { /* ignore */ });
   }
 
-  function onWin() {
+  /* v3.19: الفوز بينحفظ لحظة ما يطلع آخر سهم (مو بعد حركة الفوز): فتح المرحلة الجاية، العملات، سلسلة التحدي اليومي،
+   * الأرقام القياسية والميداليات. هيك إذا سكّر اللاعب اللعبة أو رجع لورا خلال الحركة ما بيضيع شي.
+   * بتنعمل مرة وحدة بالجولة (G.win)، وonWin بعدين بس بيعرض النتيجة المحفوظة. */
+  function settleWin() {
+    if (G.win) return G.win;
     G.dailyNew = false;
-    runClear(); updateBombChip();
-    Music.stop(); idleStop(); engine.calm();
-    if (engine.zoomed) engine.fit(true);
-    Sound.win(); vibrate([20, 40, 20, 40, 60]);
+    runClear();
     const stars = G.mode === 'zen' ? 3 : G.usedChance ? 1 : starsFor(engine.total, engine.mistakes);
     if (G.mode !== 'pack' && G.mode !== 'gift') S.pics[G.level.pic] = 1;
     const packId = G.mode === 'pack' ? Gen.packPics()[G.pk].id : G.mode === 'gift' ? G.gift.id : null;
@@ -1142,7 +1144,7 @@
       earn.push([t('cDaily'), ECON.daily + ECON.dailyStreak * Math.min(5, S.daily.streak)]);
     }
     // ——— إحصائيات الجولة ———
-    hold('done', true);
+    hold('done', true);   // الوقت وقف من لحظة ما طلع آخر سهم
     const ms = Math.max(1000, clk()), secs = ms / 1000, total = engine.total;
     const acc = Math.round(100 * total / (total + G.misses));
     const score = G.mode === 'zen' ? 0 : Math.max(total * 5, Math.round(total * 10 + stars * 100 + G.best * 5
@@ -1161,9 +1163,21 @@
     if (G.giftCoins && window.Holiday) earn.push(['🎁 ' + Holiday.T('gift'), G.giftCoins]);   // انحسبت وقت طلع السهم، هون بس منعرضها
     const coinsWon = earn.reduce((a, e) => a + e[1], 0);
     S.coins += coinsWon - (G.giftCoins || 0);
-    save(); updateTools();
     medalWin(ms);
     const newMedals = medalCheck();
+    G.win = { stars, rewards, earn, ms, acc, score, prev, newScore, newTime, coinsWon, newMedals, firstClear };
+    save();
+    return G.win;
+  }
+
+  function onWin() {
+    const W = settleWin();
+    updateBombChip();
+    Music.stop(); idleStop(); engine.calm();
+    if (engine.zoomed) engine.fit(true);
+    Sound.win(); vibrate([20, 40, 20, 40, 60]);
+    updateTools(); coinUI();
+    const { stars, rewards, earn, ms, acc, score, prev, newScore, newTime, coinsWon, newMedals } = W;
     let bonusDone = false, coinTotal = coinsWon;
     // نعرضها كدالة: بعد فتح الصندوق نرجّع نافذة الفوز بدل ما تبقى الشاشة بلا أزرار
     // بطاقة التذكيرات: بعد الفوز التالت (وفرصة تانية وحدة بعد 3 أيام). «تفعيل» بس بيفتح نافذة إذن النظام
