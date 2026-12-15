@@ -359,6 +359,7 @@ body[data-theme="dark"] .m-coins{background:linear-gradient(135deg,#3b2f12,#2c23
 .login-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:4px 0 14px}
 .ld{background:var(--cell);border-radius:14px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:800;font-size:14px;border:2px solid transparent}
 .ld small{font-size:11px;color:var(--sub)}
+.login-fz{background:rgba(80,170,255,.14);color:var(--ink,inherit);border-radius:12px;padding:7px 10px;margin:-4px 0 10px;font-size:13.5px;font-weight:700;line-height:1.45}
 .ld span{display:flex;align-items:center;gap:2px;min-height:30px}
 .ld .ico{width:20px;height:20px}
 .ld.big{grid-column:span 2}.ld.big .ico{width:30px;height:30px}

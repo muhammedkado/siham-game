@@ -134,6 +134,8 @@
   const icon = (id, cls) => `<svg class="ico ${cls || ''}"><use href="#${id}"/></svg>`;
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const yesterday = () => { const d = new Date(Date.now() - 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  /** عدد الأيام بين تاريخين محليين (YYYY-MM-DD)، b ناقص a */
+  const dayGap = (a, b) => { const p = x => { const [y, m, d] = String(x).split('-').map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((p(b) - p(a)) / 864e5); };
   const cssVar = n => getComputedStyle(document.body).getPropertyValue(n).trim();
 
   /** يرسم لوحة (من فن البكسل أو من رقعة مرحلة) على canvas */
@@ -1792,16 +1794,19 @@
   function maybeLogin() {
     if (current !== 'home' || modalOpen || S.level < 2 || S.login.last === today()) return;
     if (nyOpen()) { setTimeout(maybeLogin, 1500); return; }
-    const idx = (S.login.last === yesterday() ? S.login.day : 0) % LOGIN.length;
+    // v3.19: يوم سماح 🧊 — إذا فات يوم واحد بس، والسماح ما انستخدم آخر 7 أيام، السلسلة بتكمل. يومين أو أكتر: من الأول
+    const td = today(), gap = S.login.last ? dayGap(S.login.last, td) : 99;
+    const freeze = gap === 2 && S.login.day > 0 && (!S.login.fz || dayGap(S.login.fz, td) >= 7);
+    const idx = (gap === 1 || freeze ? S.login.day : 0) % LOGIN.length;
     const lbl = r => r.chest ? icon('i-chest') : r.c ? `${icon('i-coin')}<b>${r.c}</b>` : `${r.h ? '💡' + r.h : ''}${r.l ? ' 🔍' + r.l : ''}`;
-    modal(`<h3>🎁 ${t('loginTitle')}</h3><p>${t('loginSub')}</p><div class="login-grid">${LOGIN.map((r, i) => `<div class="ld ${i < idx ? 'got' : i === idx ? 'today' : ''} ${r.chest ? 'big' : ''}"><small>${t('loginDay').replace('{n}', i + 1)}</small><span>${lbl(r)}</span></div>`).join('')}</div>
+    modal(`<h3>🎁 ${t('loginTitle')}</h3><p>${t('loginSub')}</p>${freeze ? `<p class="login-fz">${t('loginFreeze')}</p>` : ''}<div class="login-grid">${LOGIN.map((r, i) => `<div class="ld ${i < idx ? 'got' : i === idx ? 'today' : ''} ${r.chest ? 'big' : ''}"><small>${t('loginDay').replace('{n}', i + 1)}</small><span>${lbl(r)}</span></div>`).join('')}</div>
       <div class="m-actions">${!LOGIN[idx].chest && Ads.ready() ? `<button class="btn ad-btn" data-a="claim2">${t('loginDouble')}</button>` : ''}<button class="btn primary" data-a="claim">${t('claim')}</button></div>`, {
       claim: () => claimLogin(1),
       claim2: () => Ads.reward('login2', () => claimLogin(2)),
     }, { locked: true });
     function claimLogin(k) {
       if (S.login.last === today()) return;
-      S.login = { last: today(), day: idx + 1 };
+      S.login = Object.assign({ last: today(), day: idx + 1 }, freeze ? { fz: today() } : S.login.fz ? { fz: S.login.fz } : null);
       const r = LOGIN[idx];
       if (r.chest) { save(); openChest(true); return; }
       const lines = grant({ c: r.c && r.c * k, h: r.h && r.h * k, l: r.l && r.l * k });
