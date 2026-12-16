@@ -457,7 +457,7 @@
 
     _frame(t) {
       this.raf = 0;
-      const dt = this.last ? Math.min(0.05, (t - this.last) / 1000) : 0.016;
+      const dt = this.last ? Math.min(this._styleWait ? 0.2 : 0.05, (t - this.last) / 1000) : 0.016;   // بالرسم البطيء للستايل الوقت بيضل ماشي متل الساعة
       this.last = t;
       const busy = this._step(dt);
       this._draw();
@@ -466,10 +466,13 @@
         const r = this.view.s / this.fitS, f = this._focus ? r > 1.03 : r > 1.08;
         if (f !== !!this._focus) { this._focus = f; if (this.h.onFocus) this.h.onFocus(f); }
       }
-      if (busy) this.kick(); else this.last = 0;
+      if (busy) { this._styleWait = false; this.kick(); }
+      else if (this._styleAnim) { this._styleWait = true; if (!this._styleT) this._styleT = setTimeout(() => { this._styleT = 0; this.kick(); }, 60); }
+      else { this._styleWait = false; this.last = 0; }
     }
 
     _step(dt) {
+      this._styleAnim = false;
       if (!this.L) return false;
       this.time += dt;
       let busy = false, rescan = false;
@@ -553,8 +556,9 @@
       if (this.hint) { this.hint.t -= dt; if (this.hint.t <= 0 || !this.arrows[this.hint.id].alive) this.hint = null; else busy = true; }
       if (this.lens) { this.lens.t -= dt; if (this.lens.t <= 0) this.lens = null; else busy = true; }
       if (this.lensArmed || this.trace != null) busy = true;
-      // ستايلات متحركة (ذهب، حمم، قوس قزح، مجرّة، صواريخ) تحتاج رسم مستمر
-      if (!this.won && !document.hidden && (this.L.gem ? (this.packSkin != null ? this.packSkin : this.L.skin) % SKINS.length === 10 : !this.art && this.trail && TRAILS[this.trail % TRAILS.length].anim)) busy = true;
+      // ستايلات متحركة (ذهب، حمم، قوس قزح، مجرّة، صواريخ، أضواء) تحتاج رسم مستمر — 3.19.1: لما ما في شي تاني عم يتحرّك،
+      // منرسمها ~16 مرة بالثانية بس (ألوانها بتتبدّل كم مرة بالثانية)، بدل ما نرسم الرقعة كلها 60–120 مرة بالثانية والجوال قاعد
+      this._styleAnim = !this.won && !document.hidden && (!this.h.active || this.h.active()) && (this.L.gem ? (this.packSkin != null ? this.packSkin : this.L.skin) % SKINS.length === 10 : !this.art && this.trail && TRAILS[this.trail % TRAILS.length].anim);
 
       // الفوز
       const exiting = this.anims.some(a => a.type === 'exit');

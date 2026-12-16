@@ -868,7 +868,7 @@ body[data-theme="dark"]{--wash-game:rgba(15,12,34,.72)}
 body[data-theme="sepia"]{--wash-game:rgba(243,234,216,.74)}
 #game::before{background:var(--wash-game)}
 /* 3.19.1: الخلفية مموّهة جاهزة (img/*-blur.jpg) بدل filter:blur حي — كان الموبايل يعيد التمويه عالشاشة كلها مع كل فريم للرقعة */
-#app:has(#game.active)::before{inset:-12px;background-image:var(--bgblur)}
+#app:has(#game.active)::before{inset:-12px;background-image:var(--bgblur),var(--bgimg)}   /* الواضحة تحتها: لو المموّهة لسا ما تحمّلت أول دخول، ما بتطلع الخلفية فاضية */
 body[data-theme="sepia"] #app:has(#game.active)::before{filter:sepia(.55) saturate(.9)}
 
 /* الرئيسية: اللوحة القادمة مموّهة بدل شكل رمادي فارغ */

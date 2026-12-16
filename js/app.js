@@ -225,6 +225,7 @@
     if (id !== current && !(TABS.includes(id) && TABS.includes(current))) prevScreen = current;
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
     current = id;
+    if (id === 'game') { try { engine.kick(); } catch (e) { /* المحرّك لسا ما انعمل */ } }
     if (id === 'home') renderHome();
     if (id === 'levels') renderLevels();
     if (id === 'gallery') renderGallery();
@@ -608,6 +609,8 @@
   }
 
   const engine = new Engine($('board'), {
+    /** 3.19.1: الستايل المتحرك بينرسم بس وشاشة اللعب ظاهرة (قبل: كان يضل يرسم الرقعة المخفية بالرئيسية وباقي الشاشات) */
+    active: () => current === 'game',
     /** المساحة المرئية فوق اللوحة (اللوحة بتغطي كل الشاشة): n = عادي بين الشريط والأدوات، f = وقت التكبير */
     insets() {
       // offsetTop بدل getBoundingClientRect: ما بيتأثر بحركة الاختفاء (transform) تبع الأدوات وزر التصغير
@@ -2529,7 +2532,7 @@
   // 3.19.1: عدّاد سلاسة مخفي — 5 كبسات على رقم النسخة. بيقيس فريمات اللعب الحقيقية على جوال اللاعب (كبسة على العدّاد = تصفير)
   const Perf = { on: false, el: null, iv: [], probe: [], pl: 0, t: 0, taps: 0, tapT: 0 };
   { const f0 = engine._frame.bind(engine);
-    engine._frame = t => { if (Perf.on && engine.last && t - engine.last < 1000) { Perf.iv.push(t - engine.last); if (Perf.iv.length > 900) Perf.iv.splice(0, 300); } f0(t); }; }
+    engine._frame = t => { if (Perf.on && engine.last && !engine._styleWait && t - engine.last < 1000) {   /* الرسم البطيء المقصود للستايل ما بينحسب */ Perf.iv.push(t - engine.last); if (Perf.iv.length > 900) Perf.iv.splice(0, 300); } f0(t); }; }
   function perfShow() {
     const iv = Perf.iv, n = iv.length, s = iv.slice().sort((a, b) => a - b), pr = Perf.probe.slice().sort((a, b) => a - b);
     const hz = pr.length ? Math.round(1000 / pr[pr.length >> 1]) : 0, q = k => (n ? s[Math.min(n - 1, Math.floor(n * k))] : 0);
