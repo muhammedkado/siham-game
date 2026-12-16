@@ -457,7 +457,10 @@
 
     _frame(t) {
       this.raf = 0;
-      const dt = this.last ? Math.min(this._styleWait ? 0.2 : 0.05, (t - this.last) / 1000) : 0.016;   // بالرسم البطيء للستايل الوقت بيضل ماشي متل الساعة
+      const raw = this.last ? (t - this.last) / 1000 : 0.016;
+      let dt = Math.min(0.05, raw);
+      // بعد رسمة بطيئة للستايل: ساعة الستايل بتلحق الوقت الحقيقي، بس أي حركة جديدة (انطلاق سهم بعد كبسة) بتبلّش بفريم واحد، بلا قفزة
+      if (this._styleWait) { dt = Math.min(dt, 1 / 60); this.time += Math.max(0, Math.min(0.2, raw) - dt); }
       this.last = t;
       const busy = this._step(dt);
       this._draw();
