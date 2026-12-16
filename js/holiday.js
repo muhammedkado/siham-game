@@ -64,7 +64,7 @@
   }
 
   // ——— المؤثرات ———
-  let snowCv = null, lights = null, badge = null, row = null, raf = 0, flakes = [], lastT = 0, screen = '', arrowsN = 0, paused = false;
+  let snowCv = null, lights = null, badge = null, row = null, raf = 0, flakes = [], lastT = 0, screen = '', arrowsN = 0, paused = false, blank = false;
   const lowEnd = (() => { try { return (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 2; } catch (e) { return false; } })();
   const anyModal = () => { const m = document.getElementById('modal'); return !!document.querySelector('.ny-modal') || !!(m && !m.classList.contains('hidden')); };
   function setScreen(sc) { if (sc === screen) return; screen = sc; if (snowCv) snowCv.dataset.screen = sc; if (lights) lights.dataset.screen = sc; }
@@ -91,9 +91,12 @@
     // نافذة مفتوحة: الثلج بيوقف (ما في داعي نرسم ورا النافذة)
     if (anyModal()) { if (!paused) { g.clearRect(0, 0, W, H); paused = true; } return; }
     paused = false;
-    g.clearRect(0, 0, W, H);
     // باللعب: ثلج خفيف وبطيء، وما في ثلج أبداً عالرقع الكبيرة (40 سهم وفوق) حتى ما يلهي ولا يتقّل
     const playing = sc === 'game', n = playing ? (arrowsN >= 40 ? 0 : Math.min(lowEnd ? 9 : 18, flakes.length)) : flakes.length;
+    // 3.19.1: ما في ثلج → منمسح مرة وحدة وبس (قبل: مسح الشاشة كلها 30 مرة بالثانية، والموبايل يعيد تركيب الطبقة كل مرة)
+    if (!n) { if (!blank) { g.clearRect(0, 0, W, H); blank = true; } return; }
+    blank = false;
+    g.clearRect(0, 0, W, H);
     const dark = document.body.dataset.theme === 'dark';
     g.fillStyle = '#ffffff'; g.lineWidth = 1; g.strokeStyle = 'rgba(90,110,170,.35)';
     for (let i = 0; i < n; i++) {

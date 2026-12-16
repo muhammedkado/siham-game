@@ -560,7 +560,11 @@
     for (const r of Object.values(runsAll())) if (!best || (r.at || 0) > (best.at || 0)) best = r;
     return best;
   }
+  // 3.19.1: بعد كل سهم الحفظ بيصير بعد شوي (مو جوّا كبسة السهم): فريم انطلاق السهم أخف. الخروج من التطبيق بيحفظ فوراً
+  let runSaveT = 0;
+  function runSaveSoon() { if (!runSaveT) runSaveT = setTimeout(() => { runSaveT = 0; runSave(); }, 250); }
   function runSave() {
+    if (runSaveT) { clearTimeout(runSaveT); runSaveT = 0; }
     if (!engine.L || engine.L !== G.level || engine.won || engine.left === engine.total || engine.left === 0) return;
     const r = {
       v: 1, mode: G.mode, n: G.n, pk: G.mode === 'pack' ? Gen.packPics()[G.pk].id : null, gift: G.mode === 'gift' ? G.gift.id : null,
@@ -648,7 +652,7 @@
       if (info.defused) { G.bombsOut = (G.bombsOut || 0) + 1; if (left > 0) floater(`<b>${t('bombSafe')}</b>`, 'info'); Sound.defuse(); }
       else if (!info.auto) { const ub = engine.urgentBomb(); if (ub && ub.fuse <= 3) Sound.tick(ub.fuse); }
       updateBombChip(); guideBomb();
-      runSave();
+      runSaveSoon();
       if (left === 0) { settleWin(); engine.fit(true); }   // آخر سهم: الفوز بينحفظ هلق، ورجّع الزوم لوضعه الطبيعي
     },
     onIgnite(b, start) {
@@ -695,7 +699,8 @@
     if (document.hidden && current === 'game') runSave();
   });
   { const pP = window.__appPause, pR = window.__appResume;
-    window.__appPause = () => { hold('app', true); if (pP) pP(); };
+    window.__appPause = () => { hold('app', true); if (runSaveT) runSave(); if (pP) pP(); };   // حفظ معلّق (بعد سهم) بيصير فوراً
+    window.addEventListener('pagehide', () => { if (runSaveT) runSave(); });
     window.__appResume = () => { hold('app', false); if (pR) pR(); }; }
 
   function startLevel(n) {
@@ -850,12 +855,12 @@
   function updateHud(lost, gained) {
     $('g-left').textContent = engine.left;
     const hb = $('g-hearts');
-    if (engine.zen) hb.innerHTML = '<span class="inf">∞</span>';
+    if (engine.zen) { hb.innerHTML = '<span class="inf">∞</span>'; hb._h = ''; }
     else {
       const max = Math.max(G.maxHearts || 3, engine.hearts);
       let h = '';
       for (let i = 0; i < max; i++) h += icon('i-heart', i < engine.hearts ? (gained && i === engine.hearts - 1 ? 'gain' : '') : 'lost' + (lost && i === engine.hearts ? ' breaking' : ''));
-      hb.innerHTML = h;
+      if (hb._h !== h || lost || gained) { hb.innerHTML = h; hb._h = h; }   // 3.19.1: مع كل سهم كانت القلوب تنبنى من جديد (ترتيب صفحة بكل كبسة)
     }
     const pct = Math.round(100 * (1 - engine.left / engine.total));
     $('g-bar').style.width = pct + '%';
@@ -2521,6 +2526,35 @@
   window.__siham = { nf: { plan: () => nfPlan(), sync: nfSync, d: () => NF.d, route: nfRoute, card: () => nfCardDue(), slot: k => nfSlot(k, nfCfg()), run: () => nfRun() }, engine, G, S: () => S, runLoad, runClear, resumeRun, startLevel, startDaily, startZen, idleNudge, startPack, startGift, decodeGift, openChest, maybeLogin, show, accountModal, mergeSave, Upd, maybeUpdate, updModal, setLang: c => { S.set.lang = c; applyI18n(); show(current); }, langPick };
 
   $('set-version').textContent = 'Siham ' + VERSION;   // رقم النسخة من index.html (المكان الوحيد)
+  // 3.19.1: عدّاد سلاسة مخفي — 5 كبسات على رقم النسخة. بيقيس فريمات اللعب الحقيقية على جوال اللاعب (كبسة على العدّاد = تصفير)
+  const Perf = { on: false, el: null, iv: [], probe: [], pl: 0, t: 0, taps: 0, tapT: 0 };
+  { const f0 = engine._frame.bind(engine);
+    engine._frame = t => { if (Perf.on && engine.last && t - engine.last < 1000) { Perf.iv.push(t - engine.last); if (Perf.iv.length > 900) Perf.iv.splice(0, 300); } f0(t); }; }
+  function perfShow() {
+    const iv = Perf.iv, n = iv.length, s = iv.slice().sort((a, b) => a - b), pr = Perf.probe.slice().sort((a, b) => a - b);
+    const hz = pr.length ? Math.round(1000 / pr[pr.length >> 1]) : 0, q = k => (n ? s[Math.min(n - 1, Math.floor(n * k))] : 0);
+    const avg = n ? iv.reduce((a, b) => a + b, 0) / n : 0, miss = n && hz ? iv.filter(x => x > 1500 / hz).length : 0;
+    Perf.el.textContent = `${hz}Hz | play ${n ? Math.round(1000 / avg) : '-'} fps | p95 ${q(0.95).toFixed(1)} ms | max ${(s[n - 1] || 0).toFixed(0)} ms | missed ${n ? Math.round(100 * miss / n) : 0}% | >50ms ${iv.filter(x => x > 50).length} | n ${n}`;
+  }
+  function perfProbe(t) {
+    if (!Perf.on) return;
+    if (Perf.pl) { Perf.probe.push(t - Perf.pl); if (Perf.probe.length > 120) Perf.probe.shift(); }
+    Perf.pl = t;
+    if (t - Perf.t > 500) { Perf.t = t; perfShow(); }
+    requestAnimationFrame(perfProbe);
+  }
+  function perfSet(on) {
+    Perf.on = on;
+    try { if (on) localStorage.setItem('siham.fps', '1'); else localStorage.removeItem('siham.fps'); } catch (e) { /* ignore */ }
+    if (!on) { if (Perf.el) Perf.el.remove(); Perf.el = null; return; }
+    if (!Perf.el) { Perf.el = document.createElement('div'); Perf.el.id = 'perf'; Perf.el.dir = 'ltr'; Perf.el.addEventListener('click', () => { Perf.iv = []; perfShow(); }); document.body.appendChild(Perf.el); }
+    Perf.iv = []; Perf.probe = []; Perf.pl = 0; requestAnimationFrame(perfProbe);
+  }
+  $('set-version').addEventListener('click', () => {
+    const now = Date.now(); Perf.taps = now - Perf.tapT < 1500 ? Perf.taps + 1 : 1; Perf.tapT = now;
+    if (Perf.taps >= 5) { Perf.taps = 0; perfSet(!Perf.on); toast(Perf.on ? 'FPS on' : 'FPS off'); }
+  });
+  try { if (localStorage.getItem('siham.fps')) perfSet(true); } catch (e) { /* ignore */ }
   // أول تشغيل: لغة الهاتف إذا عنا ياها = بلا سؤال. وإلا تخمين من البلد = القائمة بتنفتح بهاللغة ومعلّمة. وإلا القائمة بالإنجليزي
   let langGuess = false;
   if (S.set.lp === 0) {

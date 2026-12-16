@@ -240,9 +240,9 @@ body[data-theme=dark] .pk.love{background:linear-gradient(135deg,#3d1d2b,#2a1a24
 @font-face{font-family:"Baloo";src:url(../fonts/baloo-latext.woff2) format("woff2");font-weight:400 800;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;font-display:swap}
 @font-face{font-family:"Lalezar";src:url(../fonts/lalezar-latext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;font-display:swap}
 :root{font-family:"Baloo",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",Tahoma,sans-serif;
-  --glass:rgba(255,255,255,.86); --glass-b:rgba(255,255,255,.9); --bgimg:url(../img/bg-day.jpg); --wash:rgba(244,246,251,.66);
+  --glass:rgba(255,255,255,.86); --glass-b:rgba(255,255,255,.9); --bgimg:url(../img/bg-day.jpg); --bgblur:url(../img/bg-day-blur.jpg); --wash:rgba(244,246,251,.66);
   --candy:linear-gradient(135deg,#ff5d8f 0%,#ff8a3d 55%,#ffc531 100%); --grape:linear-gradient(135deg,#7b5cff,#c04dff)}
-body[data-theme="dark"]{--glass:rgba(30,26,60,.84);--glass-b:rgba(255,255,255,.14);--bgimg:url(../img/bg-night.jpg);--wash:rgba(15,12,34,.6)}
+body[data-theme="dark"]{--glass:rgba(30,26,60,.84);--glass-b:rgba(255,255,255,.14);--bgimg:url(../img/bg-night.jpg);--bgblur:url(../img/bg-night-blur.jpg);--wash:rgba(15,12,34,.6)}
 body[data-theme="sepia"]{--glass:rgba(251,245,233,.9);--glass-b:rgba(255,255,255,.8);--wash:rgba(243,234,216,.6)}
 html,body{background:var(--bg)}
 #app::before{content:"";position:absolute;inset:0;background:var(--bgimg) center/cover no-repeat;z-index:-1;pointer-events:none}
@@ -867,8 +867,9 @@ body[data-theme="sepia"]{--sub:#6b5642}
 body[data-theme="dark"]{--wash-game:rgba(15,12,34,.72)}
 body[data-theme="sepia"]{--wash-game:rgba(243,234,216,.74)}
 #game::before{background:var(--wash-game)}
-#app:has(#game.active)::before{inset:-12px;filter:blur(4px)}
-body[data-theme="sepia"] #app:has(#game.active)::before{filter:sepia(.55) saturate(.9) blur(4px)}
+/* 3.19.1: الخلفية مموّهة جاهزة (img/*-blur.jpg) بدل filter:blur حي — كان الموبايل يعيد التمويه عالشاشة كلها مع كل فريم للرقعة */
+#app:has(#game.active)::before{inset:-12px;background-image:var(--bgblur)}
+body[data-theme="sepia"] #app:has(#game.active)::before{filter:sepia(.55) saturate(.9)}
 
 /* الرئيسية: اللوحة القادمة مموّهة بدل شكل رمادي فارغ */
 #h-mystery{filter:blur(7px) saturate(.95) drop-shadow(0 10px 22px rgba(80,60,140,.18))}
@@ -1001,3 +1002,5 @@ body[data-theme="dark"] .bottom-nav button.on{background:color-mix(in srgb,var(-
 .nf-acts .btn{flex:1;padding:10px 8px;font-size:14px;border-radius:14px}
 .nf-acts .btn:not(.primary){background:var(--card)}
 .set-sel{appearance:none;-webkit-appearance:none;flex:none;max-width:46%;background:var(--cell);color:var(--ink);border:0;border-radius:12px;padding:8px 12px;font:inherit;font-weight:700;font-size:14px}
+/* 3.19.1: عدّاد السلاسة المخفي (5 كبسات على رقم النسخة بالإعدادات) */
+#perf{position:fixed;top:calc(env(safe-area-inset-top) + 2px);left:50%;transform:translateX(-50%);z-index:99;max-width:calc(100% - 8px);padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.72);color:#7CFC8A;font:600 10.5px/1.4 ui-monospace,monospace;white-space:nowrap;overflow:hidden}

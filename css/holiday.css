@@ -1,9 +1,9 @@
 /* سهام — ثيم رأس السنة (مؤقت، بيشتغل بس لما body فيه .ny — شوف js/holiday.js) */
 body{--ny-red:#C81E3A;--ny-green:#178A52;--ny-gold:#F2B705;--ny-blue:#1F6FE0;--ny-pink:#FF5D8F;--ny-wire:#4A5A4C}
 body[data-theme="dark"]{--ny-red:#FF5A6E;--ny-green:#3DDC97;--ny-gold:#FFD25E;--ny-blue:#5AB4FF;--ny-pink:#FF8FB1;--ny-wire:#7A82A8}
-body.ny{--bgimg:url(../img/bg-day-ny.jpg)}
-body.ny[data-theme="dark"]{--bgimg:url(../img/bg-night-ny.jpg)}
-body.ny[data-theme="sepia"]{--bgimg:url(../img/bg-day-ny.jpg)}
+body.ny{--bgimg:url(../img/bg-day-ny.jpg);--bgblur:url(../img/bg-day-ny-blur.jpg)}
+body.ny[data-theme="dark"]{--bgimg:url(../img/bg-night-ny.jpg);--bgblur:url(../img/bg-night-ny-blur.jpg)}
+body.ny[data-theme="sepia"]{--bgimg:url(../img/bg-day-ny.jpg);--bgblur:url(../img/bg-day-ny-blur.jpg)}
 /* الخلفيات فيها زينة مرسومة فوق: نكبّرها شوي من تحت حتى تطلع برّا الشاشة وما يصير في سلسلتين أضواء */
 body.ny #app::before{transform:scale(1.12);transform-origin:50% 100%}
 
@@ -25,7 +25,8 @@ body:not([data-theme="dark"]) .ny-bulbs i:nth-child(5n+2){outline:1px solid #8A5
 @keyframes nyBlinkSoft{0%,100%{opacity:1}50%{opacity:.7}}
 /* باللعب: الأضواء أخف حتى ما تلهي عن الرقعة */
 .ny-lights[data-screen="game"]{opacity:.7}
-.ny-lights[data-screen="game"] .ny-bulbs i{animation-name:nyBlinkSoft;animation-duration:4s}
+/* 3.19.1: باللعب اللمبات ثابتة (كانت 15 حركة شغّالة طول الوقت تحت الرقعة) */
+.ny-lights[data-screen="game"] .ny-bulbs i{animation:none}
 
 /* الشارة تحت الشعار: بتقول إنو الثيم مؤقت وكم يوم باقي (لمسة = الإشعار مرة تانية) */
 .ny-badge{display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:5px 12px;border-radius:999px;font-size:13px;font-weight:800;

@@ -19,7 +19,8 @@ const SHELL = [HOME].concat(
     'js/i18n.js', 'js/langs.js', 'js/pictures.js', 'js/trend.js', 'js/generator.js', 'js/sfx-data.js', 'js/audio.js', 'js/holiday.js',
     'js/engine.js', 'js/vendor/fb-app.js', 'js/vendor/fb-auth.js', 'js/cloud.js', 'js/app.js'].map(f => f + '?v=' + VERSION),
   ['fonts/baloo-ar.woff2', 'fonts/baloo-lat.woff2', 'fonts/lalezar-ar.woff2', 'fonts/lalezar-lat.woff2',
-    'img/bg-day.jpg', 'img/bg-night.jpg', 'img/bg-day-ny.jpg', 'img/bg-night-ny.jpg', 'img/chest-closed.webp', 'img/chest-open.webp']);
+    'img/bg-day.jpg', 'img/bg-night.jpg', 'img/bg-day-ny.jpg', 'img/bg-night-ny.jpg',
+    'img/bg-day-blur.jpg', 'img/bg-night-blur.jpg', 'img/bg-day-ny-blur.jpg', 'img/bg-night-ny-blur.jpg', 'img/chest-closed.webp', 'img/chest-open.webp']);
 
 self.addEventListener('install', e => {
   // no-cache: نسأل السيرفر دائماً، حتى ما يدخل الكاش الجديد ملف قديم من كاش المتصفح
