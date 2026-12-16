@@ -606,21 +606,22 @@
       this._sh = sh;
       // الرقعة مكبّرة: منرسم بس الجزء الظاهر عالشاشة (مع هامش خانتين للرؤوس والهالات).
       // بدونها كل سحبة بالإصبع كانت ترسم الرقعة كلها (آلاف الخانات) وتعلّق عالجوالات الأضعف
+      // نبضة الرقعة (سلسلة/فوز): تكبير بسيط k حول نص الرقعة
+      let pk = 1;
+      if (this.popFx) { const p = Math.min(1, this.popFx.t / this.popFx.dur); pk = 1 + this.popFx.amp * Math.sin(Math.PI * p) * (1 - 0.4 * p); }
       let vis = null;
-      if (v.s > this.fitS * 1.03 && !this.popFx && !this.won) {
+      if (v.s > this.fitS * 1.03 && !this.won) {
         const mg = 2 + 8 / v.s;
         vis = { x0: (-v.ox - sh) / v.s - mg, y0: -v.oy / v.s - mg, x1: (this.cw - v.ox - sh) / v.s + mg, y1: (this.ch - v.oy) / v.s + mg };
+        // وقت النبضة منضل نرسم الظاهر بس (قبل: كانت النبضة ترسم الرقعة كلها وهي مكبّرة، فلحظة السلسلة ×3 تتقّل)
+        if (pk !== 1) { const cx = W / 2, cy = H / 2; vis = { x0: cx + (vis.x0 - cx) / pk, y0: cy + (vis.y0 - cy) / pk, x1: cx + (vis.x1 - cx) / pk, y1: cy + (vis.y1 - cy) / pk }; }
       }
       this._vis = vis;
       const X0 = vis ? clamp(Math.floor(vis.x0), 0, W - 1) : 0, X1 = vis ? clamp(Math.ceil(vis.x1), 0, W - 1) : W - 1;
       const Y0 = vis ? clamp(Math.floor(vis.y0), 0, H - 1) : 0, Y1 = vis ? clamp(Math.ceil(vis.y1), 0, H - 1) : H - 1;
       ctx.translate(v.ox + sh, v.oy);
       ctx.scale(v.s, v.s);
-      if (this.popFx) {
-        const p = Math.min(1, this.popFx.t / this.popFx.dur);
-        const k = 1 + this.popFx.amp * Math.sin(Math.PI * p) * (1 - 0.4 * p);
-        ctx.translate(W / 2, H / 2); ctx.scale(k, k); ctx.translate(-W / 2, -H / 2);
-      }
+      if (pk !== 1) { ctx.translate(W / 2, H / 2); ctx.scale(pk, pk); ctx.translate(-W / 2, -H / 2); }
 
       const fade = 1 - (this.hdA || 0);
       // إذا الصورة الناعمة ظاهرة بالكامل، ما نرسم البكسلات تحتها (أسرع بكثير)

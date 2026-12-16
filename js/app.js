@@ -661,7 +661,7 @@
     onBomb(hearts) {
       Sound.boom(); vibrate([60, 40, 110]);
       G.combo = 0;
-      if (G.streak >= 3) { const sb = $('g-streak'); sb.classList.remove('bump'); sb.classList.add('broke'); }
+      if (G.streak >= 3) { const sb = $('g-streak'); stopAnim(sb); sb.classList.remove('bump'); sb.classList.add('broke'); }
       G.streak = 0; engine.setHot(0);
       updateHud(true); updateBombChip();
       floater(`<b>${t('bombBoom')}</b>`, 'info');
@@ -671,7 +671,7 @@
     onMistake(hearts) {
       Sound.bump(); vibrate([40, 30, 60]);
       G.combo = 0;
-      if (G.streak >= 3) { const sb = $('g-streak'); sb.classList.remove('bump'); sb.classList.add('broke'); }
+      if (G.streak >= 3) { const sb = $('g-streak'); stopAnim(sb); sb.classList.remove('bump'); sb.classList.add('broke'); }
       G.streak = 0; engine.setHot(0);
       G.miss++; G.misses++;
       updateHud(true);
@@ -895,9 +895,20 @@
   }
   function clearFx() {
     FX.queue = []; clearTimeout(FX.timer); FX.timer = 0; $('fx').innerHTML = '';
-    $('g-streak').className = 'streak'; $('glow').classList.remove('on');
+    const sb = $('g-streak'), g = $('glow');
+    stopAnim(sb); stopAnim(g); sb.className = 'streak'; g.classList.remove('on');
   }
-  function glow(col) { const g = $('glow'); g.style.setProperty('--gc', col); g.classList.remove('on'); void g.offsetWidth; g.classList.add('on'); }
+  // إعادة تشغيل حركة بدون «void el.offsetWidth»: هيداك بيجبر المتصفح يعيد ترتيب الصفحة كلها جوّا كبسة السهم
+  // (لحظة السلسلة ×3 كانت تاخد 2–3 أضعاف وقت الكبسة العادية وتبطّئ الأسهم عالجوالات الأضعف)
+  function stopAnim(el) { if (el._an) { el._an.cancel(); el._an = null; } }
+  function playAnim(el, kf, ms, cls) {
+    if (!el.animate) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); return; }   // متصفح قديم: الطريقة القديمة
+    stopAnim(el); el.classList.remove(cls);
+    el._an = el.animate(kf, ms);
+  }
+  const GLOW_KF = [{ opacity: 0, easing: 'ease-out' }, { opacity: 1, offset: 0.18, easing: 'ease-out' }, { opacity: 0 }];   // = glowFlash
+  const BUMP_KF = [{ transform: 'none', easing: 'ease' }, { transform: 'scale(1.35)', offset: 0.4, easing: 'ease' }, { transform: 'none' }];   // = streakBump
+  function glow(col) { const g = $('glow'); g.style.setProperty('--gc', col); playAnim(g, GLOW_KF, 800, 'on'); }
 
   // 2) السلسلة: أسهم صحيحة على التوالي بدون خطأ
   const TIERS = [3, 5, 8, 12, 16, 20, 25, 30];
@@ -911,8 +922,11 @@
     const n = G.streak;
     if (n >= 3) {
       const sb = $('g-streak');
-      sb.innerHTML = '<bdi dir="ltr">🔥 ×' + n + '</bdi>';
-      sb.className = 'streak show'; void sb.offsetWidth; sb.classList.add('bump');
+      let bd = sb.firstElementChild;
+      if (!bd) { sb.innerHTML = '<bdi dir="ltr"></bdi>'; bd = sb.firstElementChild; }
+      bd.textContent = '🔥 ×' + n;
+      if (sb.className !== 'streak show') sb.className = 'streak show';
+      playAnim(sb, BUMP_KF, 350, 'bump');
     }
     if (left === 0) return;   // الفوز له احتفاله الخاص
     let fired = false;
