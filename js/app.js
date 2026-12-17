@@ -2321,6 +2321,8 @@
   }
   window.__notifEvent = (type, st) => {
     if (type !== 'perm') return;
+    // جواب نافذة الإذن يلي طلعت لحالها أول ما انفتحت اللعبة: «سماح» = التذكيرات شغّالة. «رفض» = بتضل مطفية (مو «متوقفة من الهاتف»)
+    if (NF.pend) { NF.pend = 0; if (st === 'on') { NF.d.ok = 1; NF.d.ans = 'y'; nfSave(); } }
     if (st === 'on' && NF.d.ok) toast(t('nfOn'));
     nfSync(true);
     if (current === 'settings') nfUI();
@@ -2329,6 +2331,7 @@
     if (!NF.api || NF.d.ok || (S.wins || 0) < 3 || G.mode === 'gift') return false;
     const n = NF.d.askN || 0;
     if (n >= 2 || nfState() === 'blocked') return false;
+    if (NF.d.la && Date.now() - NF.d.la < 3 * 864e5) return false;   // انسأل أول ما انفتحت اللعبة: البطاقة فرصة تانية بس بعد 3 أيام
     return n === 0 || (Date.now() - (NF.d.askAt || 0) > 3 * 864e5 && (G.mode === 'daily' || (S.login.day || 0) >= 3));
   }
   /** فتح اللعبة من تذكير: الشاشة المناسبة (بدون ما نقطع نافذة مهمة). كل طريق بيتأكد إنو الشي لسا موجود */
@@ -2354,6 +2357,16 @@
     try { r = String(NATIVE.notifTakeOpen() || ''); } catch (e) { /* ignore */ }
     nfSync(true);
     if (r) nfRoute(r);
+    else if (!/[#&]gift=/.test(location.hash || '')) setTimeout(nfLaunchAsk, 700);   // رابط هدية: الهدية أول (checkGift بيمسح الرابط بعد هالسطر)
+  }
+  /** 3.19.3: نافذة إذن الإشعارات (أندرويد 13+) أول ما تنفتح اللعبة — مرة وحدة، والبطاقة بعد الفوز بتضل فرصة تانية بعد 3 أيام.
+   *  ما منسأل: إذا الإذن موجود (أو أندرويد 12 وأقدم: ما في نافذة)، أو انرفض مرتين، أو اللاعب طفّى التذكيرات بالإعدادات، أو التذكيرات موقفة عن بُعد،
+   *  أو اللعبة انفتحت على شي تاني (هدية، مرحلة من تذكير) */
+  function nfLaunchAsk() {
+    if (!NF.api || NF.d.la || langOpen || current !== 'home') return;
+    if ((NF.d.ans === 'y' && !NF.d.ok) || nfCfg().on === 0 || nfState() !== 'ask') return;
+    NF.d.la = NF.d.askAt = Date.now(); NF.pend = 1; nfSave();
+    try { if (NATIVE.notifAskLaunch) NATIVE.notifAskLaunch(); else NATIVE.notifAsk(); } catch (e) { NF.pend = 0; }
   }
   /** سطور الإعدادات: «التذكيرات اليومية» + (لما تكون شغّالة) «تذكيرات العودة» و«وقت التذكير» */
   function nfUI() {
