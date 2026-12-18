@@ -1053,3 +1053,5 @@ body[data-theme] .bottom-nav button.on{background:none}   /* kills the old 16%/2
 .bottom-nav .nav-home>span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .bottom-nav .nav-home .ico{width:28px;height:28px;padding:11px;margin-top:-30px}
 @media (max-height:700px){.bottom-nav .nav-home .ico{width:26px;height:26px;padding:10px;margin-top:-26px}}
+/* 3.19.4: زر الميداليات صار فوق — إذا طلع زر التحديث 🚀 أو Google Play، عدّاد اللوحات بيختفي (متل الشاشات الصغيرة) فزر الإعدادات ما بيطلع برّا الشاشة */
+@media (max-width:539px){.home-top:has(>#h-update:not(.hidden)) .hide-sm,.home-top:has(>#h-play:not(.hidden)) .hide-sm{display:none}}
