@@ -225,6 +225,9 @@
   function show(id) {
     if (id === 'back') id = prevScreen === 'settings' ? 'home' : prevScreen;
     if (id !== current && !(TABS.includes(id) && TABS.includes(current))) prevScreen = current;
+    // بين صفحات الشريط السفلي (والرئيسية): تبديل فوري بلا تلاشي، فالشريط ما بيرمش ولا بيتحرك
+    const navPage = s => s === 'home' || TABS.includes(s);
+    document.body.classList.toggle('tab-swap', navPage(id) && navPage(current));
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
     current = id;
     if (id === 'game') { try { engine.kick(); } catch (e) { /* المحرّك لسا ما انعمل */ } }

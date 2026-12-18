@@ -1053,3 +1053,6 @@ body[data-theme] .bottom-nav button.on{background:none}   /* kills the old 16%/2
 .bottom-nav .nav-home>span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .bottom-nav .nav-home .ico{width:28px;height:28px;padding:11px;margin-top:-30px}
 @media (max-height:700px){.bottom-nav .nav-home .ico{width:26px;height:26px;padding:10px;margin-top:-26px}}
+
+/* 9) Switching between bottom-nav pages: no fade, so the bar stays still (like a native tab bar) */
+body.tab-swap .screen.active{animation:none}
