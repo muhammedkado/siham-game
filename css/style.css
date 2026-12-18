@@ -1055,3 +1055,6 @@ body[data-theme] .bottom-nav button.on{background:none}   /* kills the old 16%/2
 @media (max-height:700px){.bottom-nav .nav-home .ico{width:26px;height:26px;padding:10px;margin-top:-26px}}
 /* 3.19.4: زر الميداليات صار فوق — إذا طلع زر التحديث 🚀 أو Google Play، عدّاد اللوحات بيختفي (متل الشاشات الصغيرة) فزر الإعدادات ما بيطلع برّا الشاشة */
 @media (max-width:539px){.home-top:has(>#h-update:not(.hidden)) .hide-sm,.home-top:has(>#h-play:not(.hidden)) .hide-sm{display:none}}
+
+/* 9) Switching between bottom-nav pages: no fade, so the bar stays still (like a native tab bar) */
+body.tab-swap .screen.active{animation:none}
