@@ -173,10 +173,12 @@
     return hdCanvas(pic, Math.max(6, Math.round(size || 20)), !!mirror, k || 32, false, cb);
   }
   /** يرسم لوحة بنسختها الناعمة إذا موجودة، وإلا بالبكسل */
+  // fallback: لوحة جاهزة أو دالة بتحسبها (بس إذا لزمت). الدقة على قد حجم الكانفس المعروض، مش 32 بكسل لكل خانة
   function drawArt(canvas, id, size, mirror, mode, fallback) {
-    const hd = id ? picHD(id, size, mirror, () => drawArt(canvas, id, size, mirror, mode, fallback)) : null;
-    if (!hd || !hd._ready) { if (fallback) drawPic(canvas, fallback, mode); return; }
     const dpr = Math.min(3, window.devicePixelRatio || 1), sz = canvas.clientWidth || canvas.width;
+    const k = Math.max(4, Math.min(32, Math.ceil(sz * dpr / Math.max(6, Math.round(size || 20)))));
+    const hd = id ? picHD(id, size, mirror, () => drawArt(canvas, id, size, mirror, mode, fallback), k) : null;
+    if (!hd || !hd._ready) { const fb = typeof fallback === 'function' ? fallback() : fallback; if (fb) drawPic(canvas, fb, mode); return; }
     canvas.width = sz * dpr; canvas.height = sz * dpr;
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, sz, sz);
@@ -239,17 +241,31 @@
     hold('menu', id !== 'game'); timerUI();
     if (id === 'game') requestAnimationFrame(() => engine.resize());
     else { Music.stop(); idleStop(); }
-    if (id === 'home') setTimeout(() => { maybeLogin(); setTimeout(maybeMedals, 250); setTimeout(maybeAskAccount, 900); setTimeout(maybeUpdate, 1500); }, 350);
+    if (id === 'home') homePopups();
+  }
+  // نوافذ الرئيسية (هدية الدخول، الأوسمة، الحساب، التحديث): وحدة بكل رجعة، بعد ما تهدى الشاشة، وكل وحدة بوقتها
+  let homePopT = 0;
+  function homePopups(delay) {
+    clearTimeout(homePopT);
+    const steps = [maybeLogin, maybeMedals, maybeAskAccount, maybeUpdate];
+    const next = i => {
+      if (i >= steps.length || current !== 'home' || modalOpen) return;
+      if (nyOpen()) { homePopT = setTimeout(() => next(i), 1500); return; }   // إشعار رأس السنة مفتوح: نستنّى يتسكّر
+      steps[i]();
+      if (!modalOpen) homePopT = setTimeout(() => next(i + 1), 250);
+    };
+    homePopT = setTimeout(() => next(0), delay || 700);
   }
   // نفس شريط التنقل تحت كل صفحة من صفحاته، والزر تبع الصفحة الحالية معلّم
   { const nav = document.querySelector('#home .bottom-nav');
     TABS.forEach(id => {
       const n = nav.cloneNode(true), on = n.querySelector(`[data-go="${id}"]`);
       n.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
-      on.classList.add('on'); on.setAttribute('aria-current', 'page');
+      if (on) { on.classList.add('on'); on.setAttribute('aria-current', 'page'); }
       $(id).appendChild(n);
-    }); }
-  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { Sound.click(); show(b.dataset.go); }));
+    });
+    const hb = nav.querySelector('[data-go="home"]'); hb.classList.add('on'); hb.setAttribute('aria-current', 'page'); }
+  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { Sound.click(); if (b.dataset.go !== current) show(b.dataset.go); }));
 
   function applyI18n() {
     document.documentElement.lang = S.set.lang;
@@ -269,15 +285,27 @@
   }
 
   // ——— الرئيسية ———
+  // صورة اللوحة القادمة: بتنرسم بعد ما تظهر الشاشة (مش بنفس لحظة الانتقال)، وبس إذا تغيّرت المرحلة أو الصورة أو حجم الكانفس
+  let homePicKey = '', homePicRaf = 0;
+  function homePic() {
+    cancelAnimationFrame(homePicRaf);
+    homePicRaf = requestAnimationFrame(() => requestAnimationFrame(() => {
+      homePicRaf = 0;
+      if (current !== 'home') return;
+      const spec = Gen.levelSpec(S.level), cv = $('h-mystery'), size = spec.w || spec.f;
+      const key = [S.level, spec.pic, size, spec.mirror ? 1 : 0, cv.clientWidth, window.devicePixelRatio || 1].join('|');
+      if (!cv.clientWidth || key === homePicKey) return;   // مخفية (زر «متابعة» مكانها): ما في داعي نرسم
+      homePicKey = key;
+      drawArt(cv, spec.pic, size, spec.mirror, 'full', () => Gen.buildBoard(PICTURES.find(p => p.id === spec.pic), size, spec.mirror));
+    }));
+  }
   function totalStars() { return Object.values(S.stars).reduce((a, b) => a + b, 0); }
   function renderHome() {
     $('h-stars').textContent = totalStars();
     $('h-pics').textContent = picCount() + '/' + Gen.journeyPics().length;
     $('h-level').textContent = t('level') + ' ' + S.level;
     assignTrend();
-    const spec = Gen.levelSpec(S.level);
-    const cv = $('h-mystery');
-    drawArt(cv, spec.pic, spec.w || spec.f, spec.mirror, 'full', Gen.buildBoard(PICTURES.find(p => p.id === spec.pic), spec.w || spec.f, spec.mirror));
+    homePic();
     $('h-pack').textContent = Gen.packPics().filter(p => S.pack[p.id]).length + '/' + Gen.packPics().length;
     renderRank(); renderChestBar();
     $('h-play').classList.toggle('hidden', !playOn());
@@ -1275,7 +1303,7 @@
       more: () => { const c = $('modal-card'), b = c.querySelector('.m-more-btn'), open = c.classList.toggle('more'); b.setAttribute('aria-expanded', open); b.firstChild.textContent = t('details') + ' '; b.lastChild.textContent = open ? '▴' : '▾'; },
       next: () => { G.mode === 'pack' ? startPack(G.pk + 1) : startLevel(G.n + 1); Ads.afterWin(); },
       zen: () => { startZen(); Ads.afterWin(); },
-      home: () => { closeModal(); show('home'); Ads.afterWin(); },
+      home: () => { closeModal(); show('home'); setTimeout(() => Ads.afterWin(), 500); },   // الإعلان بعد ما ترتسم الرئيسية، مش بنفس اللحظة
       pack: () => { closeModal(); show('pack'); Ads.afterWin(); },
       bonus: () => Ads.reward('bonus', () => {
         bonusDone = true;

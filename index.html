@@ -28,7 +28,7 @@
        منه بيجي ?v= لكل ملفات CSS و JS تحت (فالمتصفح ما بيخلط ملفات قديمة مع جديدة بعد الإصدار) وسطر النسخة بالإعدادات، واسم كاش عامل الخدمة (sw.js).
        الملفات المحلية (file://، تطبيق أندرويد) بتنحمّل بلا ?v= -->
   <script>
-    var SIHAM_VERSION = '3.19.3';
+    var SIHAM_VERSION = '3.19.4';
     var SIHAM_Q = location.protocol === 'file:' ? '' : '?v=' + SIHAM_VERSION;
     ['style', 'holiday'].forEach(function (f) { document.write('<link rel="stylesheet" href="css/' + f + '.css' + SIHAM_Q + '">'); });
     // لغة اللاعب المحفوظة من أول رسمة (قبل app.js): بلا ما تقلب الصفحة يمين/يسار. اللاعب الجديد: عربي إذا الهاتف عربي، وإلا إنجليزي (app.js بيكمّل)
@@ -81,6 +81,7 @@
     <symbol id="mg-dperf" viewBox="0 0 24 24"><path d="M3 17.5L2 7l5.5 4.5L12 4l4.5 7.5L22 7l-1 10.5z" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/><rect x="3" y="18.8" width="18" height="2.6" rx="1.2" fill="#fff"/></symbol>
     <symbol id="mg-legend" viewBox="0 0 24 24"><path d="M6.5 3.5h11l4.5 5.8L12 21.5 2 9.3z" fill="#fff"/><path d="M2 9.3h20M9 3.5L7.2 9.3 12 21.5M15 3.5l1.8 5.8L12 21.5M7.2 9.3L12 3.5l4.8 5.8" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".45"/></symbol>
     <symbol id="mg-q" viewBox="0 0 24 24"><path d="M8.5 8.8a3.6 3.6 0 1 1 5 3.3c-1 .5-1.5 1.2-1.5 2.3v.8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="19.3" r="1.7" fill="#fff"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11L12 4l8.5 7"/><path d="M5.5 9.5V19a1.5 1.5 0 0 0 1.5 1.5h3.5v-6h3v6H17a1.5 1.5 0 0 0 1.5-1.5V9.5"/></g></symbol>
     <symbol id="i-medal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 2.5l3 6.5M15.5 2.5l-3 6.5"/><circle cx="12" cy="15" r="6.2"/><path d="M12 11.8l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z" fill="currentColor" stroke-width="1"/></g></symbol>
   </defs>
 </svg>
@@ -96,6 +97,7 @@
       <span class="grow"></span>
       <a class="stat-pill gp-pill hidden" id="h-play" href="https://play.google.com/store/apps/details?id=com.siham.arrows" target="_blank" rel="noopener" aria-label="Google Play" data-i18n-aria="playGet"><svg class="gp-ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#00d7fe" d="M3.6 1.8 13.4 12l-9.8 10.2c-.4-.2-.6-.7-.6-1.2V3c0-.5.2-1 .6-1.2z"/><path fill="#ffce00" d="m16.8 8.6-3.4 3.4 3.4 3.4 3.8-2.2c.9-.5.9-1.9 0-2.4z"/><path fill="#00f076" d="M3.6 1.8c.3-.2.8-.2 1.2 0l12 6.8-3.4 3.4z"/><path fill="#ff3a44" d="m13.4 12 3.4 3.4-12 6.8c-.4.2-.9.2-1.2 0z"/></svg><b>Google Play</b></a>
       <button class="icon-btn upd-btn hidden" id="h-update" aria-label="تحديث جديد متوفر" data-i18n-aria="updAvail"><span aria-hidden="true">🚀</span><i id="h-update-b"></i></button>
+      <button class="icon-btn" data-go="medals" aria-label="الميداليات" data-i18n-aria="medals"><svg class="ico"><use href="#i-medal"/></svg></button>
       <button class="icon-btn" data-go="settings" aria-label="الإعدادات" data-i18n-aria="settings"><svg class="ico"><use href="#i-gear"/></svg></button>
     </div>
 
@@ -146,9 +148,9 @@
     <nav class="bottom-nav">
       <button data-go="levels"><svg class="ico"><use href="#i-grid"/></svg><span data-i18n="levels"></span></button>
       <button data-go="gallery"><svg class="ico"><use href="#i-image"/></svg><span data-i18n="gallery"></span></button>
+      <button data-go="home" class="nav-home"><svg class="ico"><use href="#i-home"/></svg><span data-i18n="home"></span></button>
       <button data-go="shop" class="nav-shop"><svg class="ico"><use href="#i-shop"/></svg><span data-i18n="shop"></span><i class="dot hidden" id="shop-dot"></i></button>
       <button data-go="ranks"><svg class="ico"><use href="#i-trophy"/></svg><span data-i18n="ranksNav"></span></button>
-      <button data-go="medals"><svg class="ico"><use href="#i-medal"/></svg><span data-i18n="medals"></span></button>
     </nav>
   </section>
 
@@ -246,7 +248,7 @@
     <header class="bar">
       <button class="icon-btn" data-go="back" aria-label="رجوع" data-i18n-aria="back"><svg class="ico flip"><use href="#i-back"/></svg></button>
       <h2 data-i18n="ranks"></h2>
-      <span class="icon-btn ghost"></span>
+      <button class="icon-btn" data-go="medals" aria-label="الميداليات" data-i18n-aria="medals"><svg class="ico"><use href="#i-medal"/></svg></button>
     </header>
     <button class="rk-acc" id="rk-acc"></button>
     <div class="seg" id="rk-tabs">

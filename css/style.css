@@ -1004,3 +1004,52 @@ body[data-theme="dark"] .bottom-nav button.on{background:color-mix(in srgb,var(-
 .set-sel{appearance:none;-webkit-appearance:none;flex:none;max-width:46%;background:var(--cell);color:var(--ink);border:0;border-radius:12px;padding:8px 12px;font:inherit;font-weight:700;font-size:14px}
 /* 3.19.1: عدّاد السلاسة المخفي (5 كبسات على رقم النسخة بالإعدادات) */
 #perf{position:fixed;top:calc(env(safe-area-inset-top) + 2px);left:50%;transform:translateX(-50%);z-index:99;max-width:calc(100% - 8px);padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.72);color:#7CFC8A;font:600 10.5px/1.4 ui-monospace,monospace;white-space:nowrap;overflow:hidden}
+/* ——— شريط التنقل v2 ———
+   Paste at the very end of css/style.css and DELETE the 3 old home-button rules (~1005-1007).
+   Everything is scoped to .bottom-nav, so no other screen changes. */
+
+/* 1) Colours per theme. --nav-strong = filled state (white icon on it 4.47-6.29:1 in every theme; icons need 3:1) */
+.bottom-nav{--nav-strong:linear-gradient(135deg,#2563eb,#4f46e5);--nav-ring:#fff;--nav-label:var(--sub)}
+body[data-theme="dark"] .bottom-nav{--nav-strong:linear-gradient(135deg,#2563eb,#6366f1);--nav-ring:rgba(255,255,255,.28)}
+body[data-theme="sepia"] .bottom-nav{--nav-strong:linear-gradient(135deg,#9a6b22,#8a5a17);--nav-label:#6f5a45}
+
+/* 2) Five equal slots: Home is exactly in the middle and every slot is ≥ 60px wide */
+.bottom-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:2px;padding:6px 6px 5px;border-radius:26px;overflow:visible}
+.bottom-nav button{min-width:0;min-height:54px;padding:0 2px 2px;gap:2px;justify-content:flex-end;border-radius:16px;color:var(--nav-label);font-size:12.5px;font-weight:700;line-height:1.2}
+.bottom-nav button>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 3) Icon chip (52×32). Active tab = filled chip + white icon + ink label */
+.bottom-nav button:not(.nav-home) .ico{box-sizing:content-box;width:24px;height:24px;padding:4px 14px;border-radius:999px;transition:background-color .2s,transform .2s}
+.bottom-nav button.on:not(.nav-home){background:none;color:var(--ink);font-weight:800}
+body[data-theme] .bottom-nav button.on{background:none}   /* kills the old 16%/28% tint, incl. on Home */
+.bottom-nav button.on:not(.nav-home) .ico{background:var(--nav-strong);color:#fff!important;box-shadow:0 3px 8px rgba(37,99,235,.35)}
+.bottom-nav button:not(.on):active .ico{transform:scale(.92)}
+
+/* 4) Home = raised circle on the bar edge, label on the same line as the others */
+.bottom-nav button.nav-home,.bottom-nav button.nav-home.on{margin-top:0;background:none;box-shadow:none;border-radius:16px;color:var(--nav-label)}
+.bottom-nav .nav-home .ico{box-sizing:content-box;width:26px;height:26px;padding:10px;margin-top:-24px;border-radius:50%;border:0;background:var(--card);color:var(--accent);box-shadow:0 8px 20px -8px rgba(29,35,64,.30);transition:transform .2s}
+.bottom-nav .nav-home.on .ico{background:var(--nav-strong);color:#fff;box-shadow:0 10px 24px -8px rgba(37,99,235,.55)}   /* ظل ناعم ممَوَّه، بلا حافة قاسية تحت الدائرة */
+.bottom-nav .nav-home.on{color:var(--ink);font-weight:800}
+.bottom-nav .nav-home:active .ico{transform:translateY(2px)}
+#app .screen>.bottom-nav{margin-top:24px}   /* #app beats the old .screen:not(#home)>.bottom-nav{margin-top:8px} */
+
+/* 5) Shop dot: pinned to the chip corner, ring matches the bar */
+.bottom-nav .dot{top:-1px;inset-inline-end:calc(50% - 21px);width:12px;height:12px;border:2px solid var(--card)}
+
+/* 6) Keyboard focus and reduced motion */
+.bottom-nav button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.bottom-nav .dot{animation:none}.bottom-nav .ico{transition:none}}
+
+/* 7) Short screens (same breakpoints the file already uses) */
+@media (max-height:700px){
+  #app .screen>.bottom-nav{margin-top:20px}
+  .bottom-nav{padding:4px 4px 3px}
+  .bottom-nav button{min-height:50px}
+  .bottom-nav button:not(.nav-home) .ico{padding:3px 12px}
+  .bottom-nav .nav-home .ico{width:24px;height:24px;padding:9px;margin-top:-22px}
+}
+/* 8) زر الرئيسية بلا كتابة تحتو: الدائرة لحالها بنص الشريط (الاسم بيضل لقارئ الشاشة) */
+.bottom-nav button.nav-home{justify-content:center;padding-bottom:0}
+.bottom-nav .nav-home>span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.bottom-nav .nav-home .ico{width:28px;height:28px;padding:11px;margin-top:-30px}
+@media (max-height:700px){.bottom-nav .nav-home .ico{width:26px;height:26px;padding:10px;margin-top:-26px}}

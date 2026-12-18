@@ -644,9 +644,9 @@
    * لوحات الأشكال: رسم متجهي مع تظليل وحدود ملوّنة. لوحات الصور (grid): الصورة الأصلية من img/hd/<id>.webp
    */
   function hdCanvas(pic, size, mirror, k, soft, onReady) {
-    const r = rasterize(pic, size, mirror, soft);
     const key = pic.id + '|' + size + '|' + (mirror ? 1 : 0) + '|' + k + (soft ? 's' : '');
     if (hdCache[key]) { const c = hdCache[key]; if (!c._ready && onReady) c._cbs.push(onReady); return c; }
+    const r = rasterize(pic, size, mirror, soft);   // بعد فحص الحفظ: النسخة المحفوظة ما بدها حساب
     const cv = mkCanvas(r.W * k, r.H * k);
     if (!cv) return null;
     const g = cv.getContext('2d');
