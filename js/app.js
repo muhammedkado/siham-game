@@ -320,9 +320,14 @@
   }
 
   // ——— المراحل ———
+  let lvKey = '';
   function renderLevels() {
     const g = $('level-grid');
     const max = Math.max(S.level + 15, 40);
+    // 3.19.7: الأزرار (مع النجوم) ما بتنبنى من جديد بكل فتحة إذا ما تغيّر شي — كانت أبطأ صفحة بالشريط
+    const key = [S.set.lang, S.level, max, JSON.stringify(S.stars)].join('|');
+    if (key === lvKey && g.childElementCount) { const c0 = g.querySelector('.cur'); if (c0) c0.scrollIntoView({ block: 'center' }); return; }
+    lvKey = key;
     let h = '';
     for (let n = 1; n <= max; n++) {
       if (n > S.level) { h += `<button class="lv locked" disabled aria-label="${t('level')} ${n} · ${t('locked')}">${n}${icon('i-lock')}</button>`; continue; }
@@ -1841,7 +1846,12 @@
   }
 
   /** صفحة الميداليات */
+  let mdKey = '';
   function renderMedals() {
+    // 3.19.7: الأقراص (SVG) ما بتنرسم من جديد إذا ما تغيّر لا وسام ولا تقدّم ولا لغة ولا ثيم
+    const key = [S.set.lang, document.body.dataset.theme || '', MEDALS.map(m => { let v = ''; try { v = m.cur ? m.cur() : m.v ? m.v() : ''; } catch (e) { /* ignore */ } return (S.med[m.id] || 0) + ':' + v; }).join(',')].join('|');
+    if (key === mdKey && $('md-grid').childElementCount) return;
+    mdKey = key;
     const cnt = tr => MEDALS.filter(m => m.tiers && (S.med[m.id] || 0) >= tr).length;
     const sec = MEDALS.filter(m => m.secret && S.med[m.id]).length, nSec = MEDALS.filter(m => m.secret).length;
     $('md-sum').innerHTML = (S.med.legend ? `<span class="legend">💎 ${t('legendTitle')}</span>` : '')
@@ -1921,7 +1931,7 @@
   }
 
   // ——— المتجر ———
-  let shopTab = 'trail', shopRaf = 0;
+  let shopTab = 'trail', shopRaf = 0, shopIO = null;
   document.querySelectorAll('#shop-tabs button').forEach(b => b.addEventListener('click', () => { Sound.click(); shopTab = b.dataset.v; renderShop(); }));
   const adLeft = () => ECON.adCoinsPerDay - (S.ad.cd && S.ad.cd.d === today() ? S.ad.cd.n : 0);
   function renderShop() {
@@ -1966,13 +1976,19 @@
     }));
     const cvs = [...g.querySelectorAll('canvas')];
     cancelAnimationFrame(shopRaf);
+    // 3.19.7: كانت كل الكروت (13) تتحرك بكل فريم حتى اللي برّا الشاشة، فالصفحة تتقل والكبسات تتأخر.
+    // هلق: الرسمة الأولى على دفعات، والحركة بس للكروت الظاهرة
+    const vis = new Set(cvs);
+    if (shopIO) shopIO.disconnect();
+    shopIO = window.IntersectionObserver ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) vis.add(e.target); else vis.delete(e.target); })) : null;
+    if (shopIO) cvs.forEach(c => shopIO.observe(c));
     const t0 = performance.now();
     const loop = now => {
-      if (current !== 'shop' || shopTab !== kind) return;
-      for (const c of cvs) drawArrowPreview(c, kind, +c.dataset.i, (now - t0) / 1000);
+      if (current !== 'shop' || shopTab !== kind) { if (shopIO) shopIO.disconnect(); return; }
+      for (const c of vis) drawArrowPreview(c, kind, +c.dataset.i, (now - t0) / 1000);
       shopRaf = requestAnimationFrame(loop);
     };
-    requestAnimationFrame(() => { for (const c of cvs) drawArrowPreview(c, kind, +c.dataset.i, 0); shopRaf = requestAnimationFrame(loop); });
+    drawTiles('shop', cvs.map(c => () => drawArrowPreview(c, kind, +c.dataset.i, 0)).concat([() => { shopRaf = requestAnimationFrame(loop); }]));
   }
 
   // ——— الحساب والسحابة ولوحة الصدارة ———

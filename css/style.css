@@ -1058,3 +1058,9 @@ body[data-theme] .bottom-nav button.on{background:none}   /* kills the old 16%/2
 
 /* 9) Switching between bottom-nav pages: no fade, so the bar stays still (like a native tab bar) */
 body.tab-swap .screen.active{animation:none}
+/* 3.19.7: صفحات الشريط السفلي ما بتنشال من الصفحة لما تتركها (كانت display:none فبتنحسب من الأول بكل فتحة).
+   هلق بتضل محسوبة ومخفية بـ content-visibility، فالرجعة إلها فورية. المتصفحات القديمة: متل قبل */
+@supports (content-visibility:hidden){
+  #home,#levels,#gallery,#shop,#ranks,#medals{display:flex;content-visibility:hidden;pointer-events:none}
+  #home.active,#levels.active,#gallery.active,#shop.active,#ranks.active,#medals.active{content-visibility:visible;pointer-events:auto}
+}
