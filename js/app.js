@@ -335,13 +335,32 @@
   }
 
   // ——— المعرض ———
+  // ——— صور الشبكات (المعرض، حزم اللوحات) ———
+  // 3.19.6: كانت كل الصور تنرسم بفريم واحد (المعرض 28 صورة، الحزم 48) فالشاشة تعلق نص ثانية لثانيتين.
+  // هلق: كل فريم ~8 ms من الرسم والباقي بالفريم اللي بعده (اللي فوق أول)، وإذا ما تغيّر شي ما منعيد الرسم أبداً
+  const tileJob = {};
+  function drawTiles(name, jobs) {
+    const id = tileJob[name] = (tileJob[name] || 0) + 1;
+    const step = () => {
+      if (tileJob[name] !== id) return;   // انرسمت الشاشة من جديد: هالدفعة القديمة بتوقف
+      const t0 = performance.now();
+      while (jobs.length && performance.now() - t0 < 8) jobs.shift()();
+      if (jobs.length) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  const tileKey = (g, extra) => [document.body.dataset.theme || '', S.set.lang, window.devicePixelRatio || 1, g.clientWidth, extra].join('|');
+  let galKey = '', packKey = '';
   function renderGallery() {
     const g = $('gal-grid');
     // الكلاسيكية + خرائط الترند اللي كشفها اللاعب بالمراحل
     const pics = Gen.journeyPics().concat(trendPics().filter(p => S.pics[p.id]).reverse());
     $('gal-count').textContent = pics.filter(p => S.pics[p.id]).length + '/' + pics.length;
+    const key = tileKey(g, pics.map(p => p.id + (S.pics[p.id] ? '+' : '-')).join(','));
+    if (key === galKey && g.childElementCount) return;   // نفس اللوحات ونفس الحجم: الصور المرسومة لسا مكانها
+    galKey = key;
     g.innerHTML = pics.map(p => `<div class="gal ${S.pics[p.id] ? '' : 'locked'}">${S.pics[p.id] ? '' : `<i class="gal-lock" aria-label="${t('locked')}">${icon('i-lock')}</i>`}<canvas data-p="${p.id}"></canvas><span>${S.pics[p.id] ? esc(nm(p.name)) : t('qMark')}</span></div>`).join('');
-    requestAnimationFrame(() => g.querySelectorAll('canvas').forEach(c => drawArt(c, c.dataset.p, 24, false, S.pics[c.dataset.p] ? 'full' : 'silhouette', picBoard(c.dataset.p))));
+    drawTiles('gal', [...g.querySelectorAll('canvas')].map(c => () => drawArt(c, c.dataset.p, 24, false, S.pics[c.dataset.p] ? 'full' : 'silhouette', () => picBoard(c.dataset.p))));
   }
 
   // ——— حيوانات من أسهم + الخرائط الخاصة (هدايا عبر رابط) ———
@@ -372,6 +391,9 @@
     // الترند أول شي بالشاشة والأحدث فوق (أرقامه بآخر القائمة فما بتتغير أرقام اللوحات القديمة)
     const groups = Gen.packGroups().filter(gr => gr.count), recent = Date.now() - 2 * 864e5;
     groups.sort((a, b) => (b.key === 'trend') - (a.key === 'trend'));
+    const key = tileKey(g, [today(), gl.map(x => x.id + ':' + (S.pack[x.id] || 0)).join(','), groups.map(gr => gr.key + gr.start + ':' + gr.count).join(','), pics.map(p => p.id + ':' + (S.pack[p.id] || 0)).join(',')].join('/'));
+    if (key === packKey && g.childElementCount) return;
+    packKey = key;
     g.innerHTML = gl.map(x => `<button class="pk love" data-k="g:${x.id}"><canvas></canvas><span>${esc(x.name)}</span>${stars(S.pack[x.id] || 0)}</button>`).join('')
       + groups.map(gr => {
         const items = pics.slice(gr.start, gr.start + gr.count).map((p, j) => [p, gr.start + j]);
@@ -386,11 +408,11 @@
       const k = b.dataset.k;
       if (k[0] === 'g') startGift(k.slice(2)); else startPack(+k.slice(2));
     }));
-    requestAnimationFrame(() => g.querySelectorAll('.pk').forEach(b => {
+    drawTiles('pack', [...g.querySelectorAll('.pk')].map(b => () => {
       const k = b.dataset.k;
       if (k[0] === 'g') { drawPic(b.querySelector('canvas'), gl.find(x => x.id === k.slice(2)).board, 'full'); return; }
-      const i = +k.slice(2), pic = Gen.packPics()[i];
-      drawArt(b.querySelector('canvas'), pic.id, 20, false, 'full', Gen.packBoard(i));
+      const i = +k.slice(2), pic = pics[i];
+      drawArt(b.querySelector('canvas'), pic.id, 20, false, 'full', () => Gen.packBoard(i));
     }));
   }
 
