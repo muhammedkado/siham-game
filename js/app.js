@@ -709,7 +709,6 @@
       hideCoach(); hideNudge();
       idleArm();
       streakFx(left, total, info.smash);
-      if (info.smash && left > 0) { floater(`<b dir="ltr">💥 ×${info.smash}</b><small>${t('superSmash')}</small>`, 't3'); glow('#ff6a00'); }
       if (info.smashBombs) { G.bombsOut = (G.bombsOut || 0) + info.smashBombs; if (left > 0) floater(`<b>${t('bombSafe')}</b>`, 'info'); Sound.defuse(); }
       // تفاعل متسلسل: سهمين برق أو أكتر ورا بعض
       if (info.auto && info.chain >= 2 && left > 0) { floater(`<b dir="ltr">⚡ ×${info.chain}</b><small>${t('zapChain')}</small>`, 't4'); glow('#ffc400'); }
@@ -736,7 +735,14 @@
       glow('#ff4d67');
       runSave();
     },
-    onSmash(i) { Sound.smash(i); vibrate(14); },
+    onSuperGo() { Sound.superGo(); vibrate(45); },
+    onSmash(i) { Sound.smash(i); vibrate(18); },
+    onSuperEnd(n) {
+      Sound.superEnd(n); vibrate([70, 30, 40]);
+      if (current !== 'game') return;
+      glow('#ff6a00');
+      if (engine.left > 0) floater(`<b dir="ltr">💥 ×${n}</b><small>${t('superSmash')}</small>`, 't3 sup');
+    },
     onMistake(hearts) {
       superDrain();
       Sound.bump(); vibrate([40, 30, 60]);
@@ -953,7 +959,7 @@
   function superArm(on) { if (on && engine.lensArmed) setLensUI(false); engine.armSuper(on); superUI(); }
   function superExit(info, left) {
     if (!superOn()) return;
-    if (info.smash) { G.sup = 0; G.smashBest = Math.max(G.smashBest || 0, info.smash); Sound.superGo(); vibrate([30, 30, 50]); superUI(); return; }
+    if (info.smash) { G.sup = 0; G.smashBest = Math.max(G.smashBest || 0, info.smash); Sound.superWind(); superUI(); return; }
     if (info.auto || G.sup >= G.supNeed) return;
     G.sup++;
     superUI();

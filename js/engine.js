@@ -19,7 +19,8 @@
   // سهم الهدية (ثيم رأس السنة، js/holiday.js): بلونه العادي + شريطة ذهبية وعلبة ذهبية عالذيل (الأحمر = خطر باللعبة)
   const isGift = a => a.kind === 'gift', realKind = a => a.kind && a.kind !== 'gift';
   // السهم الخارق (v3.20): بينطلق ولو طريقه مسدود، وبيكسّر كل سهم على خط سيره
-  const SUPER = '#ff6a00', SUPER_C = { b: '#ff7a1a', e: '#b02a00', h: '#ffe08a' };
+  const SUPER = '#ff6a00', SUPER_C = { b: '#ff7a1a', e: '#b02a00', h: '#ffe08a' }, FIRE = ['#ffffff', '#ffe08a', '#ffc233', '#ff8a00', '#ff4d00'];
+  const WIND = 0.34;   // ثواني الشحن قبل الانطلاق
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
   const darkOf = c => { const m = /#([0-9a-f]{6})/i.exec(c || ''); if (!m) return false; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) < 90; };
   const BULBS = ['#ff4d6d', '#ffd166', '#06d6a0', '#4cc9f0', '#c77dff'];
@@ -129,6 +130,7 @@
       this.over = false; this.won = false; this.winT = -1; this.loseT = -1;
       this.hint = null; this.lens = null; this.lensArmed = false; this.trace = null;
       this.superArmed = false; this.aim = null;
+      this.freeze = 0; this.punch = null; this.dim = 0; this.white = 0;   // مشهد السهم الخارق
       this.flash = new Map(); this.shake = 0;
       this.anims = []; this.mistakes = 0; this.time = 0;
       this.resize();
@@ -319,16 +321,76 @@
       an.hit = true;
       for (const c of b.cells) { this.target[c] = 1; if (!this.rdir[c]) this.rdir[c] = d; }
       for (const c of this.orphOf[b.id] || []) { this.target[c] = 1; if (!this.rdir[c]) this.rdir[c] = this.odir[c] || d; }
-      const p = an.p0, cols = b.cells.map(c => this.L.color[c]).filter(Boolean).concat(SUPER, '#ffd166');
-      const m = an.k > 10 ? 5 : 9;
+      const p = an.p0, cols = b.cells.map(c => this.L.color[c]).filter(Boolean);
+      if (!RM) this._shatter(an, cols);
+      const pc = cols.concat('#ffffff', '#ffd166', SUPER), m = an.k > 14 ? 5 : an.k > 8 ? 8 : 13;
       for (let i = 0; i < m; i++) {
-        const q = Math.random() * Math.PI * 2, sp = (80 + Math.random() * 190) / s, life = 0.35 + Math.random() * 0.4;
-        this.particles.push({ kind: i % 3 ? 'spark' : 'star', x: p[0], y: p[1], vx: Math.cos(q) * sp, vy: Math.sin(q) * sp, drag: 3, g: 60 / s,
-          rot: Math.random() * 6, vr: (Math.random() - 0.5) * 10, s: (2 + Math.random() * 3.2) / s, life, life0: life, c: cols[(Math.random() * cols.length) | 0] });
+        const q = Math.random() * Math.PI * 2, sp = (110 + Math.random() * 280) / s, life = 0.35 + Math.random() * 0.45;
+        this.particles.push({ kind: i % 3 ? 'spark' : 'star', x: p[0], y: p[1], vx: Math.cos(q) * sp + an.dx * 70 / s, vy: Math.sin(q) * sp + an.dy * 70 / s, drag: 3.4, g: 90 / s,
+          rot: Math.random() * 6, vr: (Math.random() - 0.5) * 12, s: (2.2 + Math.random() * 4) / s, life, life0: life, c: pc[(Math.random() * pc.length) | 0] });
       }
-      this._ring(p[0], p[1], 4, 34, 0.32, SUPER, 4, 0.8);
-      this.shake = Math.max(this.shake, 0.12);
+      // خط طويل: حلقة لكل ضربة تانية، كي ما تتراكم فوق بعض
+      if (an.k <= 8 || an.i % 2 === 0) this._ring(p[0], p[1], 5, 46, an.k > 8 ? 0.26 : 0.34, '#ffffff', 7, 0.95);
+      if (an.k <= 8) this._ring(p[0], p[1], 3, 30, 0.4, SUPER, 5, 0.9);
+      const up = this.anims.find(x => x.sup && !x.burst);
+      if (up) { up.cnt = (up.cnt || 0) + 1; up.cntT = this.time; }
+      if (!RM) {
+        // وقفة خاطفة بكل ضربة (أول الضربات أقوى)، ودفشة للرقعة باتجاه السهم
+        this.freeze = Math.max(this.freeze, an.i < 4 ? 0.05 : an.i < 9 ? 0.025 : 0);
+        this.punch = { x: an.dx * 4, y: an.dy * 4, t: 0 };
+        this.shake = Math.max(this.shake, 0.14);
+      }
       if (this.h.onSmash) this.h.onSmash(an.i, an.k);
+    }
+
+    /** بيقسم السهم لقطع بألوان الصورة، كل قطعة بتطير لحالها (الموقع بينحسب من الوقت بـ _drawSmash) */
+    _shatter(an, cols) {
+      const a = an.a, P = a.pts, n = P.length, s = this.view.s, max = an.k > 8 ? 4 : 7, step = Math.max(1, Math.ceil(n / max));
+      an.bits = [];
+      // القطع بلون السهم نفسه متل ما اللاعب شايفه، مع كم قطعة برتقالية مشتعلة
+      const own = i => this.L.gem || this.art ? cols[i % (cols.length || 1)] : realKind(a) ? this._kindCol(a).b : this.trail ? this._trailCol(a).b : this.theme.ink;
+      for (let i = 0; i < n; i += step) {
+        const j = Math.min(n - 1, i + step), head = i + step >= n;
+        let seg = P.slice(i, j + 1);
+        if (seg.length < 2) { const [dx, dy] = DIRS[a.dir], q = seg[0]; seg = [[q[0] - dx * 0.4, q[1] - dy * 0.4], q]; }
+        const m = seg[seg.length >> 1], f = 60 + Math.random() * 150, w = (Math.random() < 0.5 ? -1 : 1) * (70 + Math.random() * 170);
+        an.bits.push({ m, pts: seg.map(q => [q[0] - m[0], q[1] - m[1]]), head, c: an.bits.length % 3 === 2 ? '#ff8a00' : own(i) || SUPER,
+          vx: (an.dx * f - an.dy * w) / s, vy: (an.dy * f + an.dx * w) / s, vr: (Math.random() - 0.5) * 16 });
+      }
+    }
+
+    /** نهاية الشحن: السهم بينفجر من مكانه */
+    _superGo(an) {
+      an.gone = true;
+      const [dx, dy] = DIRS[an.a.dir], p = an.a.pts[an.a.pts.length - 1], s = this.view.s;
+      this._ring(p[0], p[1], 8, 130, 0.55, SUPER, 10, 0.9); this._ring(p[0], p[1], 4, 80, 0.42, '#ffe08a', 7, 0.95); this._ring(p[0], p[1], 2, 44, 0.3, '#ffffff', 6, 1);
+      if (!RM) {
+        this.white = 0.3; this.punch = { x: -dx * 9, y: -dy * 9, t: 0 }; this.shake = Math.max(this.shake, 0.2);
+        const back = Math.atan2(-dy, -dx);
+        for (let i = 0; i < 22; i++) {
+          const q = back + (Math.random() - 0.5) * 1.5, sp = (150 + Math.random() * 330) / s, life = 0.3 + Math.random() * 0.4;
+          this.particles.push({ kind: i % 4 ? 'spark' : 'star', x: p[0], y: p[1], vx: Math.cos(q) * sp, vy: Math.sin(q) * sp, drag: 3.6, g: 0, rot: Math.random() * 6, vr: 6,
+            s: (2.5 + Math.random() * 4.5) / s, life, life0: life, c: FIRE[i % FIRE.length] });
+        }
+      }
+      if (this.h.onSuperGo) this.h.onSuperGo();
+    }
+
+    /** السهم وصل للحافة: الانفجار الأخير */
+    _superEnd(an) {
+      const [dx, dy] = DIRS[an.a.dir], hp = an.a.pts[an.a.pts.length - 1], x = hp[0] + dx * an.edgeU, y = hp[1] + dy * an.edgeU, s = this.view.s, k = an.sup.smash;
+      const n = RM ? 12 : 26 + Math.min(18, k * 3), pc = FIRE.concat(an.cols.slice(0, 6));
+      for (let i = 0; i < n; i++) {
+        const q = (i / n) * Math.PI * 2 + Math.random() * 0.3, sp = (150 + Math.random() * 330) / s, life = 0.5 + Math.random() * 0.55;
+        this.particles.push({ kind: i % 3 ? 'spark' : 'star', x, y, vx: Math.cos(q) * sp, vy: Math.sin(q) * sp, drag: 2.8, g: 110 / s, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 12,
+          s: (3 + Math.random() * 5) / s, life, life0: life, c: pc[i % pc.length] });
+      }
+      this._ring(x, y, 10, 190, 0.7, SUPER, 12, 0.85); this._ring(x, y, 6, 120, 0.55, '#ffd166', 8, 0.9); this._ring(x, y, 3, 64, 0.4, '#ffffff', 7, 1);
+      if (!RM) {
+        this.white = 0.22; this.punch = { x: dx * 11, y: dy * 11, t: 0 }; this.shake = Math.max(this.shake, 0.3);
+        this.popFx = { t: 0, dur: 0.4, amp: 0.02 + Math.min(6, k) * 0.003 };
+      }
+      if (this.h.onSuperEnd) this.h.onSuperEnd(k);
     }
 
     /** كل الأسهم يلي لازم تطلع قبل هالسهم (يلي عطريقه، ويلي عطريقهم، وهكذا) */
@@ -405,16 +467,25 @@
       const dur = sup ? clamp(0.42 + dist * 0.02, 0.5, 1) : clamp(0.28 + dist * 0.016, 0.34, 0.85);
       const cols = a.cells.map(c => this.L.color[c]).filter(Boolean);
       this.lastExitPt = hp;
-      const an = { type: 'exit', a, E, n, dist, t: 0, dur, revealed: 0, edgeU: toEdge, cols, hot: 0, zap: !!auto, sup: !!sup };
+      const an = { type: 'exit', a, E, n, dist, t: 0, dur, revealed: 0, edgeU: toEdge, cols, hot: 0, zap: !!auto, sup: sup || null };
       this.anims.push(an);
       if (sup) {
         // وقت وصول الراس لكل سهم على الخط (عكس معادلة الحركة: u = dist × (0.3p + 0.7p²))
         for (const sm of this.anims) if (sm.type === 'smash' && !sm.at) {
           const p = (Math.sqrt(0.09 + 2.8 * Math.min(1, Math.max(0, sm.dist - 0.6) / dist)) - 0.3) / 1.4;
-          sm.at = Math.max(0.001, p * dur); sm.dur = sm.at + (RM ? 0.16 : 0.42);
+          sm.at = Math.max(0.001, p * dur); sm.dur = sm.at + (RM ? 0.16 : 0.62); sm.t = RM ? 0 : -WIND;
           sm.p0 = [hp[0] + dx * sm.dist, hp[1] + dy * sm.dist]; sm.dx = dx; sm.dy = dy;
         }
-        this._ring(hp[0], hp[1], 8, 90, 0.5, SUPER, 6, 0.9); this._ring(hp[0], hp[1], 4, 52, 0.4, '#ffe08a', 4, 0.9);
+        if (!RM) {
+          an.t = -WIND;
+          // شرارات بتنسحب لعند الراس وقت الشحن
+          const s = this.view.s;
+          for (let i = 0; i < 20; i++) {
+            const q = (i / 20) * Math.PI * 2 + Math.random() * 0.3, r = (46 + Math.random() * 50) / s, life = WIND * (0.7 + Math.random() * 0.3);
+            this.particles.push({ kind: 'spark', x: hp[0] + Math.cos(q) * r, y: hp[1] + Math.sin(q) * r, vx: -Math.cos(q) * r / life, vy: -Math.sin(q) * r / life, drag: 0, g: 0, rot: 0, vr: 0,
+              s: (2.2 + Math.random() * 2.6) / s, life, life0: life, c: FIRE[1 + i % 4] });
+          }
+        }
       }
       if (auto) this._ring(hp[0], hp[1], 6, 44, 0.4, ZAP, 4, 0.9);
       // القنابل: القنبلة يلي طلعت قبل الصفر تفكّكت، وكل حركة من اللاعب بتنقّص عدّاد الباقي
@@ -425,7 +496,9 @@
       if (this.h.onExit) this.h.onExit(this.left, this.total, { auto: !!auto, chain: this.zapN, defused, bomb: a.kind === 'bomb', gift: a.kind === 'gift' || !!(sup && sup.gift), smash: sup ? sup.smash : 0, smashBombs: sup ? sup.bombs : 0 });
       an.hot = this.hot;   // التطبيق يحدّث مستوى السلسلة داخل onExit
       this._ignite(false);
+      const q0 = this.autoQ.length;
       this._scanBolts();
+      if (sup) for (const q of this.autoQ.slice(q0)) q.t += an.dur - an.t;   // البرق يلي انفتح طريقه بيستنى المشهد يخلص
       this.kick();
     }
 
@@ -551,9 +624,13 @@
       this.time += dt;
       let busy = false, rescan = false;
       const keep = [];
+      // وقفة خاطفة (ضربات السهم الخارق): الحركات بتبطّئ لحظة، والشرارات بتكمّل
+      let da = dt;
+      if (this.freeze > 0) { this.freeze = Math.max(0, this.freeze - dt); da = dt * 0.12; busy = true; }
       for (const an of this.anims) {
-        an.t += dt;
-        const p = Math.min(1, an.t / an.dur);
+        an.t += da;
+        const p = clamp(an.t / an.dur, 0, 1);
+        if (an.sup) { if (!an.gone && an.t >= 0) this._superGo(an); if (an.gone && !an.burst && !RM) this._embers(an, dt); }
         if (an.type === 'view') {
           const e = easeOut(p);
           this.view = { s: an.from.s + (an.to.s - an.from.s) * e, ox: an.from.ox + (an.to.ox - an.from.ox) * e, oy: an.from.oy + (an.to.oy - an.from.oy) * e };
@@ -584,6 +661,7 @@
           }
           if (!an.burst && u >= an.edgeU) {
             an.burst = true;
+            if (an.sup) this._superEnd(an);
             const [dx, dy] = DIRS[an.a.dir], hp = an.a.pts[an.a.pts.length - 1];
             this._sparks(hp[0] + dx * an.edgeU, hp[1] + dy * an.edgeU, an.a.dir, an.cols, an.hot ? 14 : 9);
           }
@@ -629,6 +707,10 @@
       }
       for (const [id, v] of this.flash) { const nv = v - dt; if (nv <= 0) this.flash.delete(id); else this.flash.set(id, nv); busy = true; }
       if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt); busy = true; }
+      if (this.punch) { this.punch.t += dt; if (this.punch.t > 0.45) this.punch = null; busy = true; }
+      if (this.white > 0) { this.white = Math.max(0, this.white - dt * 1.9); busy = true; }
+      const dimTo = !RM && this.anims.some(a => a.sup && !a.burst) ? 1 : 0;
+      if (this.dim !== dimTo) { this.dim = dimTo ? Math.min(1, this.dim + dt * 6) : Math.max(0, this.dim - dt * 3.5); busy = true; }
       if (this.hint) { this.hint.t -= dt; if (this.hint.t <= 0 || !this.arrows[this.hint.id].alive) this.hint = null; else busy = true; }
       if (this.lens) { this.lens.t -= dt; if (this.lens.t <= 0) this.lens = null; else busy = true; }
       if (this.lensArmed || this.trace != null || this.aim != null) busy = true;
@@ -699,7 +781,9 @@
       this._vis = vis;
       const X0 = vis ? clamp(Math.floor(vis.x0), 0, W - 1) : 0, X1 = vis ? clamp(Math.ceil(vis.x1), 0, W - 1) : W - 1;
       const Y0 = vis ? clamp(Math.floor(vis.y0), 0, H - 1) : 0, Y1 = vis ? clamp(Math.ceil(vis.y1), 0, H - 1) : H - 1;
-      ctx.translate(v.ox + sh, v.oy);
+      let px = 0, py = 0;
+      if (this.punch) { const e = Math.exp(-9 * this.punch.t) * Math.cos(34 * this.punch.t); px = this.punch.x * e; py = this.punch.y * e; }
+      ctx.translate(v.ox + sh + px, v.oy + py);
       ctx.scale(v.s, v.s);
       if (pk !== 1) { ctx.translate(W / 2, H / 2); ctx.scale(pk, pk); ctx.translate(-W / 2, -H / 2); }
 
@@ -796,49 +880,14 @@
         this._arrow(a.pts, a.dir, col, w);
         if (isGift(a) && col === th.ink) this._ribbon(a.pts, lw);
       }
+      // وقت الضربة الخارقة باقي الرقعة بيعتم شوي، والسهم وأهدافه بيضلوا مضويين
+      if (this.dim > 0) { ctx.globalAlpha = 0.5 * this.dim; ctx.fillStyle = '#0b0a24'; ctx.fill(this.maskPath); ctx.globalAlpha = 1; }
       // الأسهم المتحركة
       for (const an of this.anims) {
-        if (an.type === 'smash') { this._drawSmash(an, lw, v); continue; }
-        if (an.type !== 'exit' && an.type !== 'bump') continue;
-        const u = an.u || 0;
-        let alpha = 1;
-        if (an.type === 'exit') alpha = clamp(1.6 - (u / an.dist) * 1.6 + 0.6, 0, 1);
-        const hc = an.sup ? SUPER : an.zap ? ZAP : an.hot ? HOT[Math.min(HOT.length, an.hot) - 1] : null;
-        if (an.type === 'exit' && u > 0.05) {
-          // ذيل حركة خلف السهم (أعرض وملوّن أثناء السلسلة)
-          const L0 = an.sup ? 6 : hc ? 3.2 : 1.8, tw = an.sup ? lw * 5 : hc ? lw * 2.2 : lw * 1.3;
-          ctx.strokeStyle = hc || th.ink; ctx.lineWidth = tw;
-          for (let k = 0; k < 4; k++) {
-            const a0 = Math.max(0, u - L0 + (L0 * k) / 4), a1 = Math.max(0, u - L0 + (L0 * (k + 1)) / 4);
-            if (a1 - a0 < 0.02) continue;
-            ctx.globalAlpha = alpha * (hc ? 0.11 : 0.05) * (k + 1);
-            strokePoly(ctx, subPath(an.E, a0, a1));
-          }
-        }
-        ctx.globalAlpha = alpha;
-        if (L.gem) {
-          const [dx, dy] = DIRS[an.a.dir], ov = an.type === 'bump' && this.flash.has(an.a.id) ? th.danger : null;
-          this._gemBatch([{ a: an.a, ox: dx * u, oy: dy * u, col: ov || (an.sup ? SUPER : null) }]);
-          ctx.globalAlpha = 1;
-          continue;
-        }
-        if (this.art) {
-          this._artMoving(an, u, v, an.type === 'bump' && this.flash.has(an.a.id) ? th.danger : an.sup ? SUPER : null);
-          ctx.globalAlpha = 1;
-          continue;
-        }
-        const col = an.type === 'bump' && this.flash.has(an.a.id) ? th.danger : (hc || th.ink);
-        const sub = subPath(an.E, u, u + an.n);
-        const kc = realKind(an.a) ? this._kindCol(an.a) : null;
-        if (this.trail) {
-          if (col === th.ink && !kc && TRAILS[this.trail % TRAILS.length].lights) this._lights(sub, an.a.dir, lw, an.a.id);
-          else {
-            const tc = an.sup ? SUPER_C : col !== th.ink ? { b: col, e: edgeOf(col), h: lightOf(col) } : (kc || this._trailCol(an.a));
-            this._tube(sub, an.a.dir, tc, kc ? lw * 1.12 : lw);
-          }
-        } else this._arrow(sub, an.a.dir, col === th.ink && kc ? (an.a.kind === 'bolt' ? BOLT_INK : kc.b) : col, kc ? lw * 1.5 : lw);
-        ctx.globalAlpha = 1;
+        if (an.sup) continue;   // السهم الخارق فوق الكل: تحت
+        this._drawMove(an, lw, v);
       }
+      for (const an of this.anims) if (an.sup) this._drawSuper(an, lw, v);
       // علامات العناصر الخاصة (برق / قنبلة) ومسار القنبلة المشتعلة
       this._specials(lw, animIds);
       // التلميح: مسار الخروج + يد بتكبس عالسهم
@@ -895,6 +944,8 @@
         } else ctx.fillRect(-pt.s / 2, -pt.s * 0.3, pt.s, pt.s * 0.6);
         ctx.restore();
       }
+      if (this.white > 0) { ctx.globalAlpha = this.white; ctx.fillStyle = '#fff'; ctx.fill(this.maskPath); ctx.globalAlpha = 1; }
+      for (const an of this.anims) if (an.sup && !an.burst) this._drawCount(an, v);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
 
@@ -1440,27 +1491,148 @@
       this._artHead(pointAt(an.E, u + n), a.dir, tw, ow, c, edgeOf(c));
     }
 
-    /** سهم انكسر: بيضل مكانه لحد ما يوصله الراس، وبعدها بيطير ويلفّ ويختفي */
-    _drawSmash(an, lw, v) {
-      const ctx = this.ctx, a = an.a, L = this.L;
-      const q = an.hit ? clamp((an.t - an.at) / Math.max(0.01, an.dur - an.at), 0, 1) : 0;
-      const m = a.pts[(a.pts.length - 1) >> 1], e = easeOut(q), side = an.side;
-      ctx.save();
-      ctx.globalAlpha = 1 - q;
-      if (q && !RM) {
-        // بيطير لجنب خط السير (يمين، يسار بالتناوب) ولقدّام شوي
-        ctx.translate(m[0] + (an.dx * 0.8 - an.dy * side * 1.5) * e, m[1] + (an.dy * 0.8 + an.dx * side * 1.5) * e);
-        ctx.rotate(side * 1.9 * e); ctx.scale(1 - 0.35 * q, 1 - 0.35 * q); ctx.translate(-m[0], -m[1]);
+    /** سهم متحرك واحد (خروج / اصطدام / انكسار) */
+    _drawMove(an, lw, v) {
+      const ctx = this.ctx, th = this.theme, L = this.L;
+      if (an.type === 'smash') { this._drawSmash(an, lw, v); return; }
+      if (an.type !== 'exit' && an.type !== 'bump') return;
+      const u = an.u || 0;
+      let alpha = 1;
+      if (an.type === 'exit') alpha = clamp(1.6 - (u / an.dist) * 1.6 + 0.6, 0, 1);
+      const hc = an.sup ? SUPER : an.zap ? ZAP : an.hot ? HOT[Math.min(HOT.length, an.hot) - 1] : null;
+      if (an.type === 'exit' && u > 0.05 && !an.sup) {
+        // ذيل حركة خلف السهم (أعرض وملوّن أثناء السلسلة)
+        const L0 = hc ? 3.2 : 1.8, tw = hc ? lw * 2.2 : lw * 1.3;
+        ctx.strokeStyle = hc || th.ink; ctx.lineWidth = tw;
+        for (let k = 0; k < 4; k++) {
+          const a0 = Math.max(0, u - L0 + (L0 * k) / 4), a1 = Math.max(0, u - L0 + (L0 * (k + 1)) / 4);
+          if (a1 - a0 < 0.02) continue;
+          ctx.globalAlpha = alpha * (hc ? 0.11 : 0.05) * (k + 1);
+          strokePoly(ctx, subPath(an.E, a0, a1));
+        }
       }
-      const col = q ? SUPER : null;
+      ctx.globalAlpha = alpha;
+      if (L.gem) {
+        const [dx, dy] = DIRS[an.a.dir], ov = an.type === 'bump' && this.flash.has(an.a.id) ? th.danger : null;
+        this._gemBatch([{ a: an.a, ox: dx * u, oy: dy * u, col: ov || (an.sup ? SUPER : null) }]);
+        ctx.globalAlpha = 1;
+        return;
+      }
+      if (this.art) {
+        this._artMoving(an, u, v, an.type === 'bump' && this.flash.has(an.a.id) ? th.danger : an.sup ? SUPER : null);
+        ctx.globalAlpha = 1;
+        return;
+      }
+      const col = an.type === 'bump' && this.flash.has(an.a.id) ? th.danger : (hc || th.ink);
+      const sub = subPath(an.E, u, u + an.n);
+      const kc = realKind(an.a) ? this._kindCol(an.a) : null;
+      if (this.trail) {
+        if (col === th.ink && !kc && TRAILS[this.trail % TRAILS.length].lights) this._lights(sub, an.a.dir, lw, an.a.id);
+        else {
+          const tc = an.sup ? SUPER_C : col !== th.ink ? { b: col, e: edgeOf(col), h: lightOf(col) } : (kc || this._trailCol(an.a));
+          this._tube(sub, an.a.dir, tc, kc ? lw * 1.12 : lw);
+        }
+      } else this._arrow(sub, an.a.dir, col === th.ink && kc ? (an.a.kind === 'bolt' ? BOLT_INK : kc.b) : col, kc ? lw * 1.5 : lw);
+      ctx.globalAlpha = 1;
+    }
+
+    /** السهم الخارق: شحن (رجعة لورا + رجفة)، وبعدها لهب وراه وهالة حول الراس */
+    _drawSuper(an, lw, v) {
+      const ctx = this.ctx, [dx, dy] = DIRS[an.a.dir], u = an.u || 0, w = an.t < 0 ? 1 + an.t / WIND : 1;
+      const h = pointAt(an.E, u + an.n), R = (an.t < 0 ? 14 + 26 * w : 40 + 5 * Math.sin(this.time * 45)) / v.s, out = clamp((an.dist - u) / 2.5, 0, 1);
+      ctx.save();
+      if (an.t < 0) {
+        const b = 0.6 * easeOut(w), j = 1.7 * w / v.s;
+        ctx.translate(-dx * b + (Math.random() - 0.5) * 2 * j, -dy * b + (Math.random() - 0.5) * 2 * j);
+      } else if (!RM) this._flame(an, u, lw, v, out);
+      if (!RM) {
+        const g = ctx.createRadialGradient(h[0], h[1], 0, h[0], h[1], R);
+        g.addColorStop(0, 'rgba(255,250,215,.95)'); g.addColorStop(0.35, 'rgba(255,190,60,.7)'); g.addColorStop(0.7, 'rgba(255,95,0,.28)'); g.addColorStop(1, 'rgba(255,70,0,0)');
+        ctx.globalAlpha = (an.t < 0 ? w : 1) * out; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(h[0], h[1], R, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+      }
+      this._drawMove(an, Math.max(lw * 1.25, Math.min(lw * 2, 3.4 / v.s)), v);
+      ctx.restore();
+    }
+
+    /** لهب مدبّب ورا السهم: 3 طبقات، كل طبقة مضلّع واحد على طول المسار */
+    _flame(an, u, lw, v, out) {
+      const ctx = this.ctx, tip = u + an.n, len = Math.min(tip, Math.max(6, 170 / v.s) + an.n), N = 14, W = clamp(lw * 5, 19 / v.s, 34 / v.s);
+      if (len < 0.1) return;
+      const P = [];
+      for (let i = 0; i <= N; i++) P.push(pointAt(an.E, tip - len + (len * i) / N));
+      [['#ff3d00', 1, 0.5], ['#ff9500', 0.66, 0.75], ['#ffe27a', 0.34, 0.95]].forEach(([c, k, al], li) => {
+        ctx.beginPath();
+        const side = sg => { for (let q = 0; q <= N; q++) {
+          const i = sg > 0 ? q : N - q, A = P[Math.max(0, i - 1)], B = P[Math.min(N, i + 1)], m = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, f = i / N;
+          const w = sg * W * k * Math.pow(Math.max(0, f - li * 0.14), 0.8) * (0.82 + 0.18 * Math.sin(this.time * 48 + i * 1.9 + li * 2 + sg));
+          ctx.lineTo(P[i][0] - (B[1] - A[1]) / m * w, P[i][1] + (B[0] - A[0]) / m * w);
+        } };
+        side(1); side(-1); ctx.closePath();
+        ctx.globalAlpha = al * out; ctx.fillStyle = c; ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    /** جمر بيتناثر من الراس وهو طاير */
+    _embers(an, dt) {
+      an.em = (an.em || 0) + Math.min(0.034, dt) * 110;
+      const s = this.view.s, [dx, dy] = DIRS[an.a.dir], h = pointAt(an.E, (an.u || 0) + an.n);
+      for (; an.em >= 1; an.em--) {
+        const w = (Math.random() - 0.5) * 190, f = -(40 + Math.random() * 130), life = 0.3 + Math.random() * 0.45;
+        this.particles.push({ kind: 'spark', x: h[0], y: h[1], vx: (dx * f - dy * w) / s, vy: (dy * f + dx * w) / s, drag: 2, g: -30 / s, rot: 0, vr: 0,
+          s: (1.6 + Math.random() * 3.2) / s, life, life0: life, c: FIRE[1 + ((Math.random() * 4) | 0)] });
+      }
+    }
+
+    /** عدّاد الضربات جنب الراس: بيكبر مع كل سهم بينكسر */
+    _drawCount(an, v) {
+      if (!an.cnt || an.cnt < 2) return;
+      const ctx = this.ctx, d = an.a.dir, h = pointAt(an.E, (an.u || 0) + an.n), px = 24 + Math.min(24, an.cnt * 3), k = 1 + 0.55 * Math.exp(-11 * (this.time - an.cntT));
+      const x = v.ox + h[0] * v.s, y = v.oy + h[1] * v.s, off = 30 + px * 0.6;
+      ctx.save();
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      // لجهة نص الشاشة، ودايماً جوّا الحواف
+      ctx.translate(clamp(d % 2 ? x + (x > this.cw / 2 ? -off : off) : x, px * 1.35, this.cw - px * 1.35), clamp(d % 2 ? y : y + (y > this.ch / 2 ? -off : off), 60, this.ch - 60));
+      ctx.scale(k, k); ctx.rotate(-0.08);
+      ctx.direction = 'ltr'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.font = `900 ${px}px Lalezar, sans-serif`;
+      ctx.strokeStyle = '#7a1c00'; ctx.lineWidth = px * 0.26; ctx.strokeText('×' + an.cnt, 0, 0);
+      ctx.fillStyle = '#ffd84a'; ctx.fillText('×' + an.cnt, 0, 0);
+      ctx.restore();
+    }
+
+    /** سهم على خط الضربة: بيرجف وهو ناطر، وبعدها ومضة بيضا وبيتفتّت لقطع */
+    _drawSmash(an, lw, v) {
+      const ctx = this.ctx, a = an.a, L = this.L, tau = an.hit ? an.t - an.at : 0;
+      const q = an.hit ? clamp(tau / Math.max(0.01, an.dur - an.at), 0, 1) : 0;
+      ctx.save();
+      if (an.bits && tau > 0.02) {
+        const w = Math.max(lw * 1.35, 3.2 / v.s), ed = w + 2.4 / v.s, m = (1 - Math.exp(-3.2 * tau)) / 3.2, g = 210 / v.s * tau * tau;
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (const b of an.bits) {
+          ctx.save();
+          ctx.globalAlpha = 1 - q * q;
+          ctx.translate(b.m[0] + b.vx * m, b.m[1] + b.vy * m + g); ctx.rotate(b.vr * m * 1.6);
+          const k = 1.15 - 0.5 * q; ctx.scale(k, k);
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = ed; strokePoly(ctx, b.pts);
+          ctx.strokeStyle = b.c; ctx.lineWidth = w; strokePoly(ctx, b.pts);
+          ctx.restore();
+        }
+        ctx.restore();
+        return;
+      }
+      if (an.hit) ctx.globalAlpha = an.bits ? 1 : 1 - q;
+      else if (!RM) { const j = 1.3 / v.s; ctx.translate((Math.random() - 0.5) * 2 * j, (Math.random() - 0.5) * 2 * j); }
+      const col = an.hit ? '#ffffff' : null, lw2 = an.hit && an.bits ? lw * 1.9 : lw;
+      // وهي ناطرة: حدود بيضا حول السهم، فالأهداف بتبين فوق الرقعة المعتمة
+      if (!an.hit && !RM) { ctx.globalAlpha = 0.85 * this.dim; ctx.strokeStyle = '#fff'; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = lw * 1.2 + 5 / v.s; strokePoly(ctx, a.pts.length > 1 ? a.pts : [[a.pts[0][0] - DIRS[a.dir][0] * 0.3, a.pts[0][1] - DIRS[a.dir][1] * 0.3], a.pts[0]]); ctx.globalAlpha = 1; }
       if (L.gem) this._gemBatch([{ a, ox: 0, oy: 0, col }]);
       else if (this.art) this._artMoving(an, 0, v, col);
       else {
         const kc = realKind(a) ? this._kindCol(a) : null;
         if (this.trail) {
           if (!col && !kc && TRAILS[this.trail % TRAILS.length].lights) this._lights(a.pts, a.dir, lw, a.id);
-          else this._tube(a.pts, a.dir, col ? SUPER_C : kc || this._trailCol(a), lw);
-        } else this._arrow(a.pts, a.dir, col || (kc ? kc.b : this.theme.ink), lw);
+          else this._tube(a.pts, a.dir, col ? { b: '#ffffff', e: '#ffb000', h: '#ffffff' } : kc || this._trailCol(a), lw2);
+        } else this._arrow(a.pts, a.dir, col || (kc ? kc.b : this.theme.ink), lw2);
       }
       ctx.restore();
     }
@@ -1474,7 +1646,8 @@
       ctx.save();
       ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = SUPER;
       const poly = x => strokePoly(ctx, x.pts.length > 1 ? x.pts : [[x.pts[0][0] - DIRS[x.dir][0] * 0.3, x.pts[0][1] - DIRS[x.dir][1] * 0.3], x.pts[0]]);
-      ctx.globalAlpha = 0.42; ctx.lineWidth = Math.max(lw * 4, 9 / v.s);
+      const pu = RM ? 0.5 : 0.5 + 0.5 * Math.sin(this.time * 9);   // الأهداف بتنبض
+      ctx.globalAlpha = 0.36 + 0.22 * pu; ctx.lineWidth = Math.max(lw * 4, 9 / v.s) * (0.9 + 0.25 * pu);
       for (const o of line) poly(o.a);
       ctx.globalAlpha = 0.7; poly(a);
       ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0] + dx * len, p[1] + dy * len);

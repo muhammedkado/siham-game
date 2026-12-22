@@ -190,19 +190,34 @@
       [0, 7, 12, 19].forEach((s, i) => voice(sfxBus, mtof(key + s), t + i * 0.07, 0.3, 'sawtooth', 0.05, { filter: 3200 }));
       whoosh(t, 0.35, 0.12);
     },
+    /** شحن السهم الخارق قبل الانطلاق */
+    superWind() {
+      if (!sfxOn || !ac()) return; const t = ctx.currentTime;
+      voice(sfxBus, 110, t, 0.36, 'sawtooth', 0.12, { slideTo: 660, filter: 1800, attack: 0.12 });
+      whoosh(t, 0.36, 0.22);
+    },
     /** انطلاق السهم الخارق */
     superGo() {
       if (!sfxOn || !ac()) return; const t = ctx.currentTime;
-      whoosh(t, 0.45, 0.35);
-      voice(sfxBus, 90, t, 0.4, 'sawtooth', 0.16, { slideTo: 420, filter: 1400 });
-      noise(sfxBus, t, 0.2, 0.2, 'lowpass', 700);
+      noise(sfxBus, t, 0.35, 0.42, 'lowpass', 800);
+      voice(sfxBus, 150, t, 0.4, 'sine', 0.45, { slideTo: 42 });
+      voice(sfxBus, 120, t, 0.45, 'sawtooth', 0.12, { slideTo: 520, filter: 1600 });
+      whoosh(t, 0.5, 0.34);
     },
     /** تكسير سهم على الخط (i = ترتيبه): كل واحد أعلى من يلي قبله */
     smash(i) {
-      if (!sfxOn || !ac()) return; const t = ctx.currentTime, d = [0, 2, 4, 7, 9][i % 5] + 12 * Math.min(2, Math.floor(i / 5));
-      noise(sfxBus, t, 0.09, 0.2, 'highpass', 1800);
-      voice(sfxBus, mtof(key + d), t, 0.2, 'triangle', 0.17);
-      voice(sfxBus, 160, t, 0.12, 'sine', 0.22, { slideTo: 60 });
+      if (!sfxOn || !ac()) return; const t = ctx.currentTime, d = [0, 2, 4, 7, 9][i % 5] + 12 * Math.min(2, Math.floor(i / 5)), k = i < 6 ? 1 : 0.6;
+      noise(sfxBus, t, 0.12, 0.3 * k, 'highpass', 1600);
+      noise(sfxBus, t, 0.08, 0.26 * k, 'lowpass', 900);
+      voice(sfxBus, mtof(key + d), t, 0.24, 'triangle', 0.18);
+      voice(sfxBus, 190, t, 0.14, 'sine', 0.32 * k, { slideTo: 52 });
+    },
+    /** الانفجار الأخير عند الحافة + نغمة فرح حسب عدد الأسهم */
+    superEnd(n) {
+      if (!sfxOn || !ac()) return; const t = ctx.currentTime;
+      noise(sfxBus, t, 0.6, 0.4, 'lowpass', 600);
+      voice(sfxBus, 120, t, 0.55, 'sine', 0.45, { slideTo: 32 });
+      (n >= 4 ? [0, 4, 7, 12, 16] : [0, 4, 7]).forEach((s2, i) => voice(sfxBus, mtof(key + 12 + s2), t + 0.05 + i * 0.06, 0.35, 'triangle', 0.12));
     },
     defuse() {
       if (!sfxOn || !ac()) return; const t = ctx.currentTime + 0.05;
