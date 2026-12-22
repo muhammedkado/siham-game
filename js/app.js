@@ -1980,7 +1980,7 @@
     const idx = done % LOGIN.length, week = (done - idx) / LOGIN.length, mul = LOGIN_WEEK[Math.min(week, LOGIN_WEEK.length - 1)];
     const LG = LOGIN.map(r => r.c ? Object.assign({}, r, { c: Math.round(r.c * mul) }) : r);
     const lbl = r => r.chest ? icon('i-chest') : r.c ? `${icon('i-coin')}<b>${r.c}</b>` : `${r.h ? '💡' + r.h : ''}${r.l ? ' 🔍' + r.l : ''}`;
-    modal(`<h3>🎁 ${t('loginTitle')}</h3><p>${week ? t('loginWeek').replace('{w}', week + 1).replace('{x}', mul) : t('loginSub')}</p>${freeze ? `<p class="login-fz">${t('loginFreeze')}</p>` : ''}<div class="login-grid">${LG.map((r, i) => `<div class="ld ${i < idx ? 'got' : i === idx ? 'today' : ''} ${r.chest ? 'big' : ''}"><small>${t('loginDay').replace('{n}', done - idx + i + 1)}</small><span>${lbl(r)}</span></div>`).join('')}</div>
+    modal(`<h3>🎁 ${t('loginTitle')}</h3><p>${week ? t('loginWeek').replace('{w}', week + 1).replace('×{x}', `<bdi dir="ltr" style="white-space:nowrap">×${mul}</bdi>`) : t('loginSub')}</p>${freeze ? `<p class="login-fz">${t('loginFreeze')}</p>` : ''}<div class="login-grid">${LG.map((r, i) => `<div class="ld ${i < idx ? 'got' : i === idx ? 'today' : ''} ${r.chest ? 'big' : ''}"><small>${t('loginDay').replace('{n}', done - idx + i + 1)}</small><span>${lbl(r)}</span></div>`).join('')}</div>
       <div class="m-actions">${!LOGIN[idx].chest && Ads.ready() ? `<button class="btn ad-btn" data-a="claim2">${t('loginDouble')}</button>` : ''}<button class="btn primary" data-a="claim">${t('claim')}</button></div>`, {
       claim: () => claimLogin(1),
       claim2: () => Ads.reward('login2', () => claimLogin(2)),
