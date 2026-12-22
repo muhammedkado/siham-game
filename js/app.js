@@ -804,7 +804,8 @@
   /* v3.19: التحدي اليومي على قد مستوى اللاعب (3 مستويات، نفس الرقعة لكل اللاعبين بنفس المستوى باليوم نفسه).
    * المستوى بيتثبّت لليوم أول ما يبدأ اللاعب التحدي (S.daily.bd/b)، حتى لو فتح مرحلة جديدة بنص اليوم
    * ما بتتغير رقعته ولا لوحته. ويوم التحديث: إذا كان بلّش أو خلّص تحدي اليوم بنسخة قديمة بيضل على «صعب جداً». */
-  const DAILY_DIFF = ['normal', 'hard', 'insane'];
+  // اسم المستوى نفسه بكل مكان (الرئيسية، اللعبة، المتصدرون): أول سطر من نص الرئيسية بلا الإيموجي
+  const dailyName = b => (b === 2 ? t('dailyHard') : t('dailyBand')[b] || t('dailyHard')).split('<br>')[0].replace(/^\S+\s+/, '');
   // نتيجة العادي/الصعب على مفتاح خاص (d{اليوم}-b0 / -b1): نسخة 3.18 بتنشر S.rec['d'+اليوم] على لوحة «صعب جداً» وما بتعرف المستوى
   const dKey = (td, b) => 'd' + td + (b === 0 || b === 1 ? '-b' + b : '');
   function dailyBand(lock) {
@@ -824,7 +825,7 @@
     const b = dailyBand(true);
     $('g-title').textContent = t('dailyDay').replace('{n}', Gen.dailyIndex(today()) + 1);
     launch(Gen.makeLevel(Gen.dailySpec(today(), b)), 3, false, runFor('daily'));
-    $('g-diff').textContent = G.diffLabel = t(DAILY_DIFF[b]);
+    $('g-diff').textContent = G.diffLabel = dailyName(b);
   }
   /** run: جولة استرخاء محفوظة نكمّلها (وإلا لوحة عشوائية جديدة) */
   function startZen(run) {
@@ -1486,6 +1487,7 @@
   const CHEST_EVERY = 5;
   const RANKS = [0, 15, 40, 90, 160, 260];
   const LOGIN = [{ c: 20 }, { h: 1 }, { c: 30 }, { l: 1 }, { c: 50 }, { h: 1, l: 1 }, { chest: 1 }];
+  const LOGIN_WEEK = [1, 1.5, 2];   // مضاعف العملات: الأسبوع الأول، التاني، التالت وطالع
   const priceOf = (kind, i) => (kind === 'trail' ? TRAIL_PRICE : SKIN_PRICE)[i] || 0;
   const styleName = (kind, i) => ((kind === 'trail' ? window.ArrowTrails : window.ArrowSkins)[i] || {}).name || ((window.ArrowSkins || [])[i]) || {};
 
@@ -1973,17 +1975,20 @@
     // v3.19: يوم سماح 🧊 — إذا فات يوم واحد بس، والسماح ما انستخدم آخر 7 أيام، السلسلة بتكمل. يومين أو أكتر: من الأول
     const td = today(), gap = S.login.last ? dayGap(S.login.last, td) : 99;
     const freeze = gap === 2 && S.login.day > 0 && (!S.login.fz || dayGap(S.login.fz, td) >= 7);
-    const idx = (gap === 1 || freeze ? S.login.day : 0) % LOGIN.length;
+    // v3.21: العدّ بيكمل بعد اليوم 7 (اليوم 8، 9…) بدل ما يرجع لليوم 1، وعملات الأسبوع التاني ×1.5 والتالت وطالع ×2
+    const done = gap === 1 || freeze ? Math.max(0, Math.floor(+S.login.day) || 0) : 0;
+    const idx = done % LOGIN.length, week = (done - idx) / LOGIN.length, mul = LOGIN_WEEK[Math.min(week, LOGIN_WEEK.length - 1)];
+    const LG = LOGIN.map(r => r.c ? Object.assign({}, r, { c: Math.round(r.c * mul) }) : r);
     const lbl = r => r.chest ? icon('i-chest') : r.c ? `${icon('i-coin')}<b>${r.c}</b>` : `${r.h ? '💡' + r.h : ''}${r.l ? ' 🔍' + r.l : ''}`;
-    modal(`<h3>🎁 ${t('loginTitle')}</h3><p>${t('loginSub')}</p>${freeze ? `<p class="login-fz">${t('loginFreeze')}</p>` : ''}<div class="login-grid">${LOGIN.map((r, i) => `<div class="ld ${i < idx ? 'got' : i === idx ? 'today' : ''} ${r.chest ? 'big' : ''}"><small>${t('loginDay').replace('{n}', i + 1)}</small><span>${lbl(r)}</span></div>`).join('')}</div>
+    modal(`<h3>🎁 ${t('loginTitle')}</h3><p>${week ? t('loginWeek').replace('{w}', week + 1).replace('{x}', mul) : t('loginSub')}</p>${freeze ? `<p class="login-fz">${t('loginFreeze')}</p>` : ''}<div class="login-grid">${LG.map((r, i) => `<div class="ld ${i < idx ? 'got' : i === idx ? 'today' : ''} ${r.chest ? 'big' : ''}"><small>${t('loginDay').replace('{n}', done - idx + i + 1)}</small><span>${lbl(r)}</span></div>`).join('')}</div>
       <div class="m-actions">${!LOGIN[idx].chest && Ads.ready() ? `<button class="btn ad-btn" data-a="claim2">${t('loginDouble')}</button>` : ''}<button class="btn primary" data-a="claim">${t('claim')}</button></div>`, {
       claim: () => claimLogin(1),
       claim2: () => Ads.reward('login2', () => claimLogin(2)),
     }, { locked: true });
     function claimLogin(k) {
       if (S.login.last === today()) return;
-      S.login = Object.assign({ last: today(), day: idx + 1 }, freeze ? { fz: today() } : S.login.fz ? { fz: S.login.fz } : null);
-      const r = LOGIN[idx];
+      S.login = Object.assign({ last: today(), day: done + 1 }, freeze ? { fz: today() } : S.login.fz ? { fz: S.login.fz } : null);
+      const r = LG[idx];
       if (r.chest) { save(); openChest(true); return; }
       const lines = grant({ c: r.c && r.c * k, h: r.h && r.h * k, l: r.l && r.l * k });
       closeModal(); Sound.reward(); toast(lines.join(' &nbsp; '), 2600, true); renderHome();
@@ -2274,7 +2279,7 @@
     const days = 7 - ((new Date().getUTCDay() + 6) % 7);
     // لوحة اليوم: لوحة مستوى تحدي اللاعب اليوم بس (عادي / صعب / صعب جداً)
     const band = rkTab === 'day' ? dailyBand() : null, ck = rkTab === 'day' ? 'day' + band : rkTab;
-    $('rk-note').textContent = rkTab === 'week' ? t('rkWeekNote').replace('{n}', days) : rkTab === 'all' ? t('rkAllNote') : t('rkDayNote') + ' · ' + t(DAILY_DIFF[band]);
+    $('rk-note').textContent = rkTab === 'week' ? t('rkWeekNote').replace('{n}', days) : rkTab === 'all' ? t('rkAllNote') : t('rkDayNote') + ' · ' + dailyName(band);
     const list = $('rk-list'), me = $('rk-me'), tab = rkTab;
     if (!window.Cloud || !Cloud.ok || navigator.onLine === false) { list.innerHTML = `<p class="rk-empty">📡<br>${t('rkOffline')}</p>`; me.innerHTML = ''; return; }
     const c = rkCache[ck];
