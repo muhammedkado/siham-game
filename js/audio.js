@@ -184,6 +184,26 @@
       voice(sfxBus, 130, t, 0.5, 'sine', 0.5, { slideTo: 34 });
       voice(sfxBus, 70, t + 0.03, 0.4, 'triangle', 0.3, { slideTo: 30 });
     },
+    /** السهم الخارق جهز: نغمة شحن طالعة */
+    superReady() {
+      if (!sfxOn || !ac()) return; const t = ctx.currentTime;
+      [0, 7, 12, 19].forEach((s, i) => voice(sfxBus, mtof(key + s), t + i * 0.07, 0.3, 'sawtooth', 0.05, { filter: 3200 }));
+      whoosh(t, 0.35, 0.12);
+    },
+    /** انطلاق السهم الخارق */
+    superGo() {
+      if (!sfxOn || !ac()) return; const t = ctx.currentTime;
+      whoosh(t, 0.45, 0.35);
+      voice(sfxBus, 90, t, 0.4, 'sawtooth', 0.16, { slideTo: 420, filter: 1400 });
+      noise(sfxBus, t, 0.2, 0.2, 'lowpass', 700);
+    },
+    /** تكسير سهم على الخط (i = ترتيبه): كل واحد أعلى من يلي قبله */
+    smash(i) {
+      if (!sfxOn || !ac()) return; const t = ctx.currentTime, d = [0, 2, 4, 7, 9][i % 5] + 12 * Math.min(2, Math.floor(i / 5));
+      noise(sfxBus, t, 0.09, 0.2, 'highpass', 1800);
+      voice(sfxBus, mtof(key + d), t, 0.2, 'triangle', 0.17);
+      voice(sfxBus, 160, t, 0.12, 'sine', 0.22, { slideTo: 60 });
+    },
     defuse() {
       if (!sfxOn || !ac()) return; const t = ctx.currentTime + 0.05;
       [12, 19, 24].forEach((s2, i) => voice(sfxBus, mtof(key + s2), t + i * 0.08, 0.3, 'triangle', 0.1));

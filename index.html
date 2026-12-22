@@ -28,7 +28,7 @@
        منه بيجي ?v= لكل ملفات CSS و JS تحت (فالمتصفح ما بيخلط ملفات قديمة مع جديدة بعد الإصدار) وسطر النسخة بالإعدادات، واسم كاش عامل الخدمة (sw.js).
        الملفات المحلية (file://، تطبيق أندرويد) بتنحمّل بلا ?v= -->
   <script>
-    var SIHAM_VERSION = '3.19.7';
+    var SIHAM_VERSION = '3.20-beta';
     var SIHAM_Q = location.protocol === 'file:' ? '' : '?v=' + SIHAM_VERSION;
     ['style', 'holiday'].forEach(function (f) { document.write('<link rel="stylesheet" href="css/' + f + '.css' + SIHAM_Q + '">'); });
     // لغة اللاعب المحفوظة من أول رسمة (قبل app.js): بلا ما تقلب الصفحة يمين/يسار. اللاعب الجديد: عربي إذا الهاتف عربي، وإلا إنجليزي (app.js بيكمّل)
@@ -45,6 +45,7 @@
     <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2.2 0 3.6 1.2 5.3 3.1 1.7-1.9 3.1-3.1 5.3-3.1 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21z"/></symbol>
     <symbol id="i-bulb" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></g></symbol>
     <symbol id="i-lens" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M7.5 10.5h6M11.5 8l2 2.5-2 2.5"/></g></symbol>
+    <symbol id="i-super" viewBox="0 0 24 24"><path d="M12 1.5l5.6 7.2h-3.4v6.6H9.8V8.7H6.4z"/><path d="M12 17.2v5M7.6 15.6l-2 4.2M16.4 15.6l2 4.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
     <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></g></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M3.5 18l5.5-5 4 3.5 3-2.5 4.5 4"/></g></symbol>
@@ -180,6 +181,7 @@
     <footer class="tools">
       <button class="tool" id="t-hint"><span class="tool-ic"><svg class="ico"><use href="#i-bulb"/></svg><i class="badge" id="b-hint"></i></span><label data-i18n="hint"></label></button>
       <button class="tool" id="t-lens"><span class="tool-ic"><svg class="ico"><use href="#i-lens"/></svg><i class="badge" id="b-lens"></i></span><label data-i18n="lens"></label></button>
+      <button class="tool hidden" id="t-super"><span class="tool-ic"><svg class="ico"><use href="#i-super"/></svg></span><label data-i18n="superBtn"></label></button>
       <button class="tool" id="t-fit"><span class="tool-ic"><svg class="ico"><use href="#i-fit"/></svg></span><label data-i18n="fit"></label></button>
     </footer>
     <button class="icon-btn g-unzoom" id="g-unzoom" aria-label="توسيط" data-i18n-aria="fit"><svg class="ico"><use href="#i-fit"/></svg></button>

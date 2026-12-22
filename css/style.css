@@ -1064,3 +1064,20 @@ body.tab-swap .screen.active{animation:none}
   #home,#levels,#gallery,#shop,#ranks,#medals{display:flex;content-visibility:hidden;pointer-events:none}
   #home.active,#levels.active,#gallery.active,#shop.active,#ranks.active,#medals.active{content-visibility:visible;pointer-events:auto}
 }
+
+/* ——— v3.20 السهم الخارق: زر بحلقة شحن (--p من 0 لـ 1) ——— */
+#t-super.hidden{display:none}
+#t-super .tool-ic::before{content:"";position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(#ff7a1a calc(var(--p,0)*360deg),color-mix(in srgb,var(--sub) 24%,transparent) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));pointer-events:none}
+#t-super:not(.ready) .ico{opacity:.5}
+#t-super.ready .tool-ic{background:linear-gradient(160deg,#ffb703,#ff5a1f);color:#fff;border-color:#ffe0a3;animation:superReady 1.2s ease-in-out infinite}
+#t-super.ready.armed .tool-ic{background:linear-gradient(160deg,#ff5a1f,#d00000);animation-duration:.6s}
+@keyframes superReady{50%{transform:scale(1.09)}}
+/* الرقعة مكبّرة: الزر بيظهر لحاله لما تجهز الضربة */
+#game.focus.super-ready .tools{opacity:1;transform:none}
+#game.focus.super-ready #t-super{opacity:1;pointer-events:auto}
+/* وضع التصويب: إطار برتقالي للشاشة */
+#game .board-wrap::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .2s ease;box-shadow:inset 0 0 60px 6px rgba(255,106,0,.55)}
+#game.super-on .board-wrap::after{opacity:1}
+.ne-ic.super{background:linear-gradient(160deg,#ffb703,#ff5a1f);color:#fff}
+@media (max-width:359px){#game .tools{gap:14px}}
+@media (prefers-reduced-motion:reduce){#t-super.ready .tool-ic{animation:none}}

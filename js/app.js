@@ -629,7 +629,7 @@
       v: 1, mode: G.mode, n: G.n, pk: G.mode === 'pack' ? Gen.packPics()[G.pk].id : null, gift: G.mode === 'gift' ? G.gift.id : null,
       day: G.mode === 'daily' ? today() : null, seed: G.level.spec.seed, sig: runSig(G.level), st: engine.snapshot(),
       ms: Math.round(clk()), used: G.usedChance ? 1 : 0, adH: G.adHearts || 0, coinH: G.coinHearts || 0,
-      best: G.best, streak: G.streak, hints: G.hintsUsed, lens: G.lensUsed, misses: G.misses, bombs: G.bombsOut, zap: G.zapBest,
+      best: G.best, streak: G.streak, hints: G.hintsUsed, lens: G.lensUsed, misses: G.misses, bombs: G.bombsOut, zap: G.zapBest, sup: G.sup, smash: G.smashBest,
       title: $('g-title').textContent, pct: Math.round(100 * (1 - engine.left / engine.total)), at: Date.now(),
     };
     const all = runsAll(); all[runKey(r)] = r;
@@ -688,6 +688,7 @@
     onExit(left, total, info) {
       info = info || {};
       if (!left) hold('done', true);
+      superExit(info, left);
       const now = performance.now();
       G.combo = now - G.lastExit < 1400 ? G.combo + 1 : 0;
       G.lastExit = now;
@@ -707,7 +708,9 @@
       updateHud();
       hideCoach(); hideNudge();
       idleArm();
-      streakFx(left, total);
+      streakFx(left, total, info.smash);
+      if (info.smash && left > 0) { floater(`<b dir="ltr">💥 ×${info.smash}</b><small>${t('superSmash')}</small>`, 't3'); glow('#ff6a00'); }
+      if (info.smashBombs) { G.bombsOut = (G.bombsOut || 0) + info.smashBombs; if (left > 0) floater(`<b>${t('bombSafe')}</b>`, 'info'); Sound.defuse(); }
       // تفاعل متسلسل: سهمين برق أو أكتر ورا بعض
       if (info.auto && info.chain >= 2 && left > 0) { floater(`<b dir="ltr">⚡ ×${info.chain}</b><small>${t('zapChain')}</small>`, 't4'); glow('#ffc400'); }
       if (info.defused) { G.bombsOut = (G.bombsOut || 0) + 1; if (left > 0) floater(`<b>${t('bombSafe')}</b>`, 'info'); Sound.defuse(); }
@@ -733,7 +736,9 @@
       glow('#ff4d67');
       runSave();
     },
+    onSmash(i) { Sound.smash(i); vibrate(14); },
     onMistake(hearts) {
+      superDrain();
       Sound.bump(); vibrate([40, 30, 60]);
       G.combo = 0;
       if (G.streak >= 3) { const sb = $('g-streak'); stopAnim(sb); sb.classList.remove('bump'); sb.classList.add('broke'); }
@@ -829,6 +834,7 @@
     G.streak = 0; G.best = 0; G.miss = 0; G.nudge = 0; G.calmShown = false; G.adHearts = 0; G.coinHearts = 0; G.bonus = 0; G.giftCoins = 0;
     clkReset(0); G.hintsUsed = 0; G.lensUsed = 0; G.misses = 0;
     G.bombsOut = 0; G.zapBest = 0; G.resumedDead = false; G.win = null;
+    G.sup = 0; G.supNeed = superNeed(level.arrows.length); G.smashBest = 0;
     hearts = zen ? 0 : heartsFor(level.arrows.length);
     G.maxHearts = hearts;
     applyStyle();
@@ -841,6 +847,7 @@
       G.usedChance = !!run.used; G.adHearts = run.adH || 0; G.coinHearts = run.coinH || 0;
       G.best = run.best || 0; G.streak = run.streak || 0; G.hintsUsed = run.hints || 0; G.lensUsed = run.lens || 0; G.misses = run.misses || 0;
       G.bombsOut = run.bombs || 0; G.zapBest = run.zap || 0;
+      G.sup = Math.min(G.supNeed, run.sup || 0); G.smashBest = run.smash || 0;
       clkReset(run.ms || 0); timerUI();
       G.resumedDead = engine.over;
       engine.setHot(hotOf(G.streak));
@@ -872,7 +879,7 @@
     G.seed = level.spec.seed;
     Music.start(G.style, G.seed);
     if (run) Music.setProgress(1 - engine.left / engine.total);
-    updateHud(); updateTools(); updateBombChip();
+    updateHud(); updateTools(); updateBombChip(); superUI();
     newElements(level);
   }
   /** أول مرة بيشوف اللاعب سهم برق أو قنبلة: بطاقة تعريف قبل ما يبلّش (الوقت ما بينحسب وهي مفتوحة) */
@@ -927,6 +934,51 @@
     $('g-bar').style.width = pct + '%';
     $('g-pct').textContent = pct + '% ' + t('revealed');
   }
+  // ——— السهم الخارق (v3.20) ———
+  // كل سهم صحيح بيشحن الحلقة. لما تمتلي: زر، تصويب، وأي سهم مسدود بينطلق وبيكسّر كل يلي بطريقه.
+  // الغلطة بتنزّل نص الشحن (إذا لسا ما امتلت). مو بالتحدي اليومي: نتيجته على لوحة صدارة مشتركة مع النسخ الأقدم، ولا قبل المرحلة 6.
+  // المحاكاة (sim على 15 مرحلة): 2–8 ضربات بالمرحلة، واختيار الهدف منيح بيكسّر حوالي ضعف العشوائي
+  const SUPER_FROM = 6;
+  const superNeed = total => Math.max(8, Math.min(26, Math.round(6 + total * 0.1)));
+  const superOn = () => G.mode !== 'daily' && !(G.mode === 'journey' && G.n < SUPER_FROM);
+  const superReady = () => superOn() && G.sup >= G.supNeed;
+  const superTarget = () => engine.arrows.some(a => a.alive && engine.blockOf(a));
+  function superUI() {
+    const b = $('t-super'), on = superOn(), rd = superReady(), armed = rd && engine.superArmed;
+    b.classList.toggle('hidden', !on);
+    b.style.setProperty('--p', on ? Math.min(1, G.sup / G.supNeed).toFixed(3) : 0);
+    b.classList.toggle('ready', rd); b.classList.toggle('armed', armed);
+    $('game').classList.toggle('super-ready', rd); $('game').classList.toggle('super-on', armed);
+  }
+  function superArm(on) { if (on && engine.lensArmed) setLensUI(false); engine.armSuper(on); superUI(); }
+  function superExit(info, left) {
+    if (!superOn()) return;
+    if (info.smash) { G.sup = 0; G.smashBest = Math.max(G.smashBest || 0, info.smash); Sound.superGo(); vibrate([30, 30, 50]); superUI(); return; }
+    if (info.auto || G.sup >= G.supNeed) return;
+    G.sup++;
+    superUI();
+    if (!superReady() || !left || !superTarget()) return;
+    Sound.superReady(); vibrate([12, 30, 24]);
+    if (S.seen.sup) floater(`<b>${t('superReady')}</b>`, 'info'); else superIntro(engine.L);
+  }
+  function superDrain() { if (superOn() && !superReady()) { G.sup = Math.floor(G.sup / 2); superUI(); } }
+  /** أول مرة بتجهز: بطاقة تعريف (الوقت واقف)، وبعدها الضربة مفعّلة مباشرة ليجرّبها */
+  function superIntro(L) {
+    setTimeout(() => {
+      if (S.seen.sup || engine.L !== L || current !== 'game' || modalOpen || engine.over || engine.won || !engine.left || !superReady()) return;
+      modal(`<span class="ne-tag">${t('newEl')}</span><div class="ne-ic super">${icon('i-super')}</div><h3>${t('superName')}</h3><p>${t('superDesc')}</p>
+        <div class="m-actions"><button class="btn primary" data-a="ok">${t('letsGo')}</button></div>`,
+      { ok: () => { S.seen.sup = 1; save(); closeModal(); if (superTarget()) { superArm(true); coach(t('superCoach')); } } }, { locked: true, cls: ' newel' });
+      Sound.reward();
+    }, 650);
+  }
+  $('t-super').addEventListener('click', () => {
+    if (engine.over || engine.won || !superOn()) return;
+    if (!superReady()) { Sound.click(); toast(t('superCharge').replace('{n}', G.supNeed - G.sup)); return; }
+    if (engine.superArmed) { superArm(false); Sound.click(); return; }
+    if (!superTarget()) { toast(t('lensClear')); return; }
+    superArm(true); Sound.click(); toast(t('superCoach'));
+  });
   function updateTools() {
     const zen = G.mode === 'zen';
     const bh = $('b-hint'), bl = $('b-lens');
@@ -984,7 +1036,7 @@
     if (i >= 0) return i;
     return n > 30 && n % 10 === 0 ? TIERS.length - 1 + (n - 30) / 10 : -1;
   }
-  function streakFx(left, total) {
+  function streakFx(left, total, smash) {
     const n = G.streak;
     if (n >= 3) {
       const sb = $('g-streak');
@@ -1015,7 +1067,7 @@
       fired = true;
     }
     // محطات: نصف اللوحة، آخر سهم
-    const pct = 1 - left / total, prev = 1 - (left + 1) / total;
+    const pct = 1 - left / total, prev = 1 - (left + 1 + (smash || 0)) / total;
     let ms = null;
     if (total >= 8 && prev < 0.5 && pct >= 0.5) ms = t('half');
     else if (left === 1 && total >= 5) ms = t('lastOne');
@@ -1127,6 +1179,7 @@
     if (engine.over || engine.won) return;
     if (engine.lensArmed) { setLensUI(false); return; }
     if (G.mode !== 'zen' && S.lenses <= 0) { if (Ads.ready()) offerAd('lens'); else toast(t('noLens').replace('{n}', ECON.freeLensEvery)); return; }
+    if (engine.superArmed) superArm(false);
     setLensUI(true); Sound.click(); toast(t('lensArmed'));
   });
   $('t-fit').addEventListener('click', () => { engine.fit(true); Sound.click(); });
@@ -1301,6 +1354,7 @@
         <span title="${t('stHints')}">${icon('i-bulb')}<b>${G.hintsUsed}</b><small>${t('stHints')}</small></span>
         ${G.best >= 3 ? `<span title="${t('bestStreak')}">${icon('i-fire')}<b>${G.best}</b><small>${t('streak')}</small></span>` : ''}
         ${G.zapBest >= 2 ? `<span class="zp" title="${t('stZap')}">⚡<b>×${G.zapBest}</b><small>${t('stZap')}</small></span>` : ''}
+        ${G.smashBest >= 2 ? `<span title="${t('superSmash')}">💥<b>×${G.smashBest}</b><small>${t('superSmash')}</small></span>` : ''}
         ${G.bombsOut ? `<span title="${t('stBombs')}">💣<b>${G.bombsOut}</b><small>${t('stBombs')}</small></span>` : ''}
       </div>`;
     const path = G.mode === 'journey' ? `<div class="m-path">${[0, 1, 2, 3, 4].map(i => {
