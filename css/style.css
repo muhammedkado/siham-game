@@ -1081,3 +1081,35 @@ body.tab-swap .screen.active{animation:none}
 .ne-ic.super{background:linear-gradient(160deg,#ffb703,#ff5a1f);color:#fff}
 @media (max-width:359px){#game .tools{gap:14px}}
 @media (prefers-reduced-motion:reduce){#t-super.ready .tool-ic{animation:none}}
+
+/* ——— القصة «قفل الأسهم»: بطاقة النبضة، دفتر الدكّان، زر الرئيسية ——— */
+.modal-card.story{color:#4a3323;border:2px solid #c9a264;background:radial-gradient(130% 85% at 50% 22%,#fffaea 0%,#f6e4b9 58%,#e6c98f 100%);box-shadow:0 24px 60px rgba(60,35,10,.45),inset 0 0 0 5px rgba(255,255,255,.35);padding:18px 20px 18px}
+.st-ch{display:inline-block;font-size:12.5px;font-weight:800;letter-spacing:.04em;color:#8a5a1c;border-bottom:2px solid rgba(138,90,28,.28);padding:0 8px 4px}
+.st-art{position:relative;width:188px;height:188px;margin:10px auto 6px;border-radius:50%;background:radial-gradient(circle,#fffef6 0%,#fff3cf 52%,rgba(255,236,180,0) 72%)}
+.st-art::before{content:"";position:absolute;inset:14px;border-radius:50%;border:2px dashed rgba(170,120,50,.3);animation:stSpin 40s linear infinite}
+.modal-card.story .st-art canvas{position:relative;width:150px;height:150px;margin:0;top:19px;inset-inline-start:19px;filter:drop-shadow(0 8px 10px rgba(90,55,15,.28));animation:stPop .55s cubic-bezier(.2,1.5,.4,1) .08s both}
+.st-who{display:inline-block;background:#5a3b22;color:#ffeec4;border-radius:999px;font-size:13px;font-weight:800;padding:3px 12px;margin:2px 0 8px}
+.modal-card.story p.st-line{color:#3d2814;font-size:20px;font-weight:800;line-height:1.45;margin:2px 0 8px;text-wrap:balance}
+.modal-card.story p.st-sub{color:#8c6a44;font-size:14.5px;line-height:1.5;margin:0 0 14px;text-wrap:balance}
+.modal-card.story .btn.primary{background:linear-gradient(135deg,#d9a441,#b4701c);color:#fff;box-shadow:0 5px 0 #8a5412;text-shadow:0 1px 0 rgba(90,50,5,.4)}
+.modal-card.story .btn.primary:active{transform:translateY(3px);box-shadow:0 2px 0 #8a5412}
+@keyframes stSpin{to{transform:rotate(360deg)}}
+@keyframes stPop{from{transform:scale(.5) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+/* دفتر الدكّان */
+.st-q{font-size:16px;font-weight:800;color:#3d2814;margin:8px 0 12px;line-height:1.5;text-wrap:balance}
+.st-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px}
+.st-cl{aspect-ratio:1;border-radius:16px;background:rgba(255,255,255,.55);border:2px solid rgba(170,120,50,.28);display:grid;place-items:center;position:relative;padding:0}
+.modal-card.story .st-cl canvas{width:84%;height:84%;margin:0}
+.st-cl.lock{background:rgba(120,85,40,.12);border-style:dashed;color:rgba(120,85,40,.55);font-size:22px;font-weight:800}
+.st-cl.new{border-color:#e5383b;animation:stNew 1.2s ease-in-out infinite}
+@keyframes stNew{50%{transform:scale(1.07)}}
+.st-status{background:rgba(90,59,34,.1);border-radius:12px;padding:9px 12px;font-size:14px;font-weight:700;color:#6b4a26;margin:0 0 14px}
+/* زر الرئيسية */
+.st-btn{position:relative}
+.st-btn canvas{width:30px;height:30px;display:block}
+.st-btn i{position:absolute;top:2px;inset-inline-end:2px;width:11px;height:11px;border-radius:50%;background:#e5383b;border:2px solid var(--bg);display:none}
+.st-btn.new i{display:block}
+.st-btn.new canvas{animation:stNew 1.2s ease-in-out infinite}
+.ne-story{background:#fbefcf;color:#5a3b22;border-radius:12px;padding:8px 10px;font-size:14.5px;font-weight:700;margin:0 0 10px;display:flex;gap:8px;align-items:center;text-align:start}
+.ne-story canvas{width:34px!important;height:34px!important;margin:0!important;flex:none}
+@media (prefers-reduced-motion:reduce){.st-art::before,.modal-card.story .st-art canvas,.st-cl.new,.st-btn.new canvas{animation:none}}
