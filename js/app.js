@@ -1499,7 +1499,7 @@
     const n = G.n;
     // بعد ما تبيّن شاشة الفوز؛ إذا كمّل اللاعب لمرحلة تانية بسرعة منأجّلها لفوز جاي (لسا ضمن 8–12)
     setTimeout(() => {
-      if (!modalOpen || current !== 'game' || G.n !== n) return;
+      if (!modalOpen || modalOpen.cls === 'story' || current !== 'game' || G.n !== n) return;   // بطاقة القصة مفتوحة: منأجّل لفوز جاي
       try { localStorage.setItem(REVIEW_KEY, String(n)); NATIVE.askReview(); } catch (e) { /* ignore */ }
     }, 1800);
   }

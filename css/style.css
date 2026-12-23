@@ -1113,3 +1113,7 @@ body.tab-swap .screen.active{animation:none}
 .ne-story{background:#fbefcf;color:#5a3b22;border-radius:12px;padding:8px 10px;font-size:14.5px;font-weight:700;margin:0 0 10px;display:flex;gap:8px;align-items:center;text-align:start}
 .ne-story canvas{width:34px!important;height:34px!important;margin:0!important;flex:none}
 @media (prefers-reduced-motion:reduce){.st-art::before,.modal-card.story .st-art canvas,.st-cl.new,.st-btn.new canvas{animation:none}}
+/* زر القصة زاد على السطر العلوي: عدّاد اللوحات بينخفى على الجوال (نفس قاعدة زر التحديث) */
+@media (max-width:539px){.home-top:has(>#h-story:not(.hidden)) .hide-sm{display:none}}
+@media (max-width:370px){.home-top:has(>#h-story:not(.hidden)){gap:6px}.home-top:has(>#h-story:not(.hidden)) .icon-btn{width:36px}}
+@media (max-width:339px){.home-top:has(>#h-update:not(.hidden)) .stat-pill:not(.coin-pill):not(.gp-pill),.home-top:has(>#h-play:not(.hidden)) .stat-pill:not(.coin-pill):not(.gp-pill){display:none}}
