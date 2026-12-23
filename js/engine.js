@@ -12,6 +12,7 @@
   // العناصر الخاصة: برق (ينطلق لحاله) وقنبلة (نايمة / مشتعلة / عالآخر / منفجرة)
   const ZAP = '#ffc400';
   // أبيض بحافة كهرمانية: بيتميّز عن كل ستايلات الأسهم (حتى الذهبي والحلوى يلي فيهم أصفر)
+  let LOOK0 = 1; try { const q = /[?&]look=(\d)/.exec(location.search), k = q ? q[1] : localStorage.getItem('siham.look'); if (k != null && k !== '') LOOK0 = +k === 2 ? 2 : 1; if (q) localStorage.setItem('siham.look', LOOK0); } catch (e) {}
   const BOLT_C = { b: '#fffdf2', e: '#f59e0b', h: '#ffffff' }, BOLT_GLOW = '#ffc400', BOLT_INK = '#f59e0b';
   const BOMB_C = { b: '#5b5f7a', e: '#23253a', h: '#b9bdd6' }, BOMB_LIT = { b: '#be123c', e: '#4c0519', h: '#ffb3c1' };
   const BOMB_HOT = { b: '#ff5a6e', e: '#7f1028', h: '#ffe4e8' }, BURNT_C = { b: '#8d91a3', e: '#4a4d5c', h: '#c9ccd8' };
@@ -40,6 +41,7 @@
       this.gesture = null;
       this.theme = { bg: '#fff', cell: '#eef1f8', ink: '#1f2544', accent: '#3b82f6', danger: '#ef4444', ok: '#10b981' };
       this.L = null;
+      this.look = LOOK0;
       this._bind();
       const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this.resize()) : null;
       if (ro) ro.observe(canvas.parentElement); else root.addEventListener('resize', () => this.resize());
@@ -1118,6 +1120,7 @@
       const dense = cs < 16 || n >= 40, step = cs < 16 ? 2 : 1, roomy = !dense && cs >= 20, bs = roomy ? 1.3 : 1;   // رقعة مرتاحة: لمبات أكبر بهالة خفيفة   // رقعة كثيفة: بلا هالة ولا لمعة، وعالخانات الصغيرة كتير لمبة كل خانتين
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       // السلك: غامق عالفاتح، فاتح عالغامق (عالغامق كان 1.23:1 وما بيبيّن)
+      ctx.strokeStyle = dark ? TUBE_K : '#ffffff'; ctx.lineWidth = lw + 0.13; strokePoly(ctx, pts);   // إطار: السلك بيبيّن على أي لون من الرسمة
       ctx.strokeStyle = dark ? '#A8C5B4' : '#1d3b2a'; ctx.lineWidth = lw; strokePoly(ctx, pts);
       // لمبة بنص كل خانة
       let k = 0;
@@ -1206,97 +1209,90 @@
       ctx.globalAlpha = ga;
     }
 
-    // ——— «فكّ اللوحة» (v3.21): كل سهم قطعة من الرسمة نفسها ———
-    // الخانات يلي على مسار السهم ملزوقة ببعض كقطعة وحدة بألوان الرسمة، برأس منحوت ومثلث فاتح (أو غامق عالألوان الفاتحة).
-    // هيك اللوحة بتنقرأ كاملة من أول ثانية، والفراغ بين القطع هو اللغز. (16% من خانات الرسومات شبه بيضا و20% شبه سودا:
-    // ما في لون خط واحد بيبيّن عليهن كلهن، فالشكل هو يلي بيورجي السهم مش اللون)
+    // ——— «فكّ اللوحة» (v3.22): اللوحة ظاهرة كاملة من أول ثانية، وفوقها الأسهم ———
+    // اللوحة مسطّحة وناعمة (خانة جنب خانة بلا فراغات)، والسهم فوقها أنبوب بلونه هو مع إطار غامق وراس كبير:
+    // هيك بيبيّن متل ما هو على أي لون تحته (16% من خانات الرسومات شبه بيضا و20% شبه سودا). لما يطلع السهم
+    // خاناته بتنطّ مكعبات وبتمشي معه، ومكانها بيضل طيف خفيف من اللون.
     _pal() { const c = this.theme.cell; if (!this._pl || this._pl.k !== c) this._pl = darkOf(c) ? { k: c, tray: '#1d2243', base: '#070a1c' } : { k: c, tray: '#e3e8f4', base: '#2b2e4d' }; return this._pl; }
 
     _crk() { if (!this.L || !this.L.color) return new Map(); if (!this._cr || this._cr.L !== this.L) { const m = new Map(); for (const c of this.L.color) if (c && !m.has(c)) m.set(c, m.size); this._cr = { L: this.L, m }; } return this._cr.m; }
 
-    /** الستايل المشترى: خط ملوّن محفور على طول القطعة + رأس بلونه. 0 = خط حبر، 1 (حلوى) = القطعة لحالها بلا خط */
-    _inlay(a) {
-      const T = TRAILS[(this.trail || 0) % TRAILS.length];
-      if (a.kind === 'bolt' || a.lit) return this._kindCol(a);
-      return !this.trail || !T.col || this.trail % TRAILS.length === 1 ? null : T.col(a.id, this.time, a);
+    /** لون السهم: الستايل المشترى (الافتراضي حلوى). فوق خانات ملوّنة (تلميح، خطأ…) أبيض */
+    _tubeCol(a, over) {
+      if (over) return TUBE_W;
+      if (a.kind === 'bolt' || a.kind === 'bomb' || a.lit) { const c = this._kindCol(a); return { b: c.b, k: c.e, h: c.h }; }
+      const T = TRAILS[(this.trail == null ? 1 : this.trail) % TRAILS.length];
+      return T.col ? T.col(a.id, this.time, a) : TUBE_INK;
     }
+    /** سماكات السهم حسب التكبير: على الرقع الكبيرة أسمن حتى يضل مقروء */
+    _tw() { const lw = Math.max(0.2, 2 / this.view.s), cw = Math.min(lw * 1.5, 0.44); return { cw, ow: clamp(lw * 0.375, 0.07, 0.12), hw: clamp(cw * 1.2, 0.36, 0.42) }; }
 
-    /** يجهّز مسارات مجموعة قطع. E = مسار السهم (والامتداد)، u = كم مشي عليه، over = لون موحّد (تلميح، خطأ…) */
-    _geo(items, noInk) {
-      const s = this.view.s, bw = 1 - clamp(1.3 / s, 0.1, 0.18), R = bw * 0.34;
-      const G = new Map(), all = new Path2D(), ends = new Path2D(), base = new Path2D();
-      const get = c => { let g = G.get(c); if (!g) { g = { st: new Path2D(), fl: new Path2D() }; G.set(c, g); } return g; };
-      const poly = (p, P) => { p.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) p.lineTo(P[i][0], P[i][1]); };
-      const box = (p, x, y) => { const h = bw / 2; p.moveTo(x - h + R, y - h); p.arcTo(x + h, y - h, x + h, y + h, R); p.arcTo(x + h, y + h, x - h, y + h, R); p.arcTo(x - h, y + h, x - h, y - h, R); p.arcTo(x - h, y - h, x + h, y - h, R); p.closePath(); };
+    /** يجهّز مسارات مجموعة أسهم مع خاناتها. E = مسار السهم (والامتداد)، u = كم مشي عليه، over = لون موحّد للخانات،
+     *  glow = هالة حول السهم. cube: الخانات مكعبات مفصولة (سهم متحرك أو بحالة خاصة)، وإلا بلاط اللوحة المسطّح */
+    _geo(items, o) {
+      const s = this.view.s, cube = !!(o && o.cube), bw = cube ? 1 - clamp(1 / s, 0.06, 0.1) : 1.02, R = bw * 0.22, hf = bw / 2;
+      const G = new Map(), all = new Path2D();
+      const get = c => { let g = G.get(c); if (!g) G.set(c, g = new Path2D()); return g; };
+      const box = (p, x, y) => { if (!cube) { p.rect(x - hf, y - hf, bw, bw); return; } p.moveTo(x - hf + R, y - hf); p.arcTo(x + hf, y - hf, x + hf, y + hf, R); p.arcTo(x + hf, y + hf, x - hf, y + hf, R); p.arcTo(x - hf, y + hf, x - hf, y - hf, R); p.arcTo(x - hf, y - hf, x + hf, y - hf, R); p.closePath(); };
       for (const it of items) {
-        const a = it.a, E = it.E, u = it.u || 0, n = a.cells.length - 1, [dx, dy] = DIRS[a.dir], col = i => it.over || a.cols[i];
-        if (!u) for (const [x, y] of a.pts) base.rect(x - 0.5, y - 0.5, 1, 1);
-        // الجسم: كل مجموعة خانات متتالية بنفس اللون خط واحد عريض
-        for (let i = 0; n && i <= n;) {
-          let j = i; const c = col(i); while (j < n && col(j + 1) === c) j++;
-          const P = subPath(E, u + (i ? i - 0.51 : 0), u + (j < n ? j + 0.51 : n)); poly(get(c).st, P); i = j + 1;
-        }
-        const t = E.length > 1 ? pointAt(E, u) : E[0], h = E.length > 1 ? pointAt(E, u + n) : E[0], hc = col(n);
-        const P = (f, w) => [h[0] + dx * f - dy * w, h[1] + dy * f + dx * w], g = get(hc).fl;
-        if (n) box(get(col(0)).fl, t[0], t[1]);
-        // الرأس المنحوت: كتفين ونقطة
-        const b2 = bw / 2, bk = n ? -b2 : -b2; poly(g, [P(bk, -b2 + 0.04), P(-0.14, -b2 + 0.02), P(-0.1, -0.49), P(0.5, 0), P(-0.1, 0.49), P(-0.14, b2 - 0.02), P(bk, b2 - 0.04)]); g.closePath();
-        if (n) poly(all, subPath(E, u, u + n)); box(ends, t[0], t[1]); box(ends, h[0], h[1]);
+        const a = it.a, E = it.E, u = it.u || 0, n = a.cells.length - 1;
+        for (let i = 0; i <= n; i++) { const q = E.length > 1 ? pointAt(E, u + i) : E[0]; box(get(it.over || a.cols[i]), q[0], q[1]); if (cube) box(all, q[0], q[1]); }
       }
+      if (o && o.cells) for (const c of o.cells) box(get(this.L.color[c]), c % this.W + 0.5, ((c / this.W) | 0) + 0.5);   // الخانات اليتيمة الواقفة: بلاط متل غيره
       // ترتيب الألوان ثابت للرقعة كلها: رسم جزء منها بيطلع مطابق لرسمها كاملة
       const rk = this._crk(), S = new Map([...G].sort((a, b) => (rk.has(a[0]) ? rk.get(a[0]) : 1e6) - (rk.has(b[0]) ? rk.get(b[0]) : 1e6)));
-      return { G: S, I: noInk ? new Map() : this._inks(items), all, ends, base, bw };
+      return { G: S, I: o && o.noInk ? new Map() : this._tubes(items), all, bw, cube };
     }
 
-    /** المثلث على الراس + خط الستايل المشترى (لحالها، لأن الستايلات المتحركة بتبدّل ألوانها وشكل القطع ما بيتغيّر) */
-    _inks(items) {
-      const I = new Map(), line = !(this.trail || 0), poly = (p, P) => { p.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) p.lineTo(P[i][0], P[i][1]); };
-      const ink = (b, e, soft) => { const k = b + e; let g = I.get(k); if (!g) { g = { b, e, soft, st: new Path2D(), hd: new Path2D() }; I.set(k, g); } return g; };
-      if (this._isLights()) items = items.filter(it => it.over);   // «أضواء الزينة»: السلك واللمبات بينرسموا فوق القطعة
+    /** مسارات الأسهم نفسها مجمّعة حسب اللون (لحالها، لأن الستايلات المتحركة بتبدّل ألوانها وبتنرسم كل فريم) */
+    _tubes(items) {
+      const I = new Map(), { hw } = this._tw(), eyes = this.look === 2 && this.view.s >= 15, EW = eyes ? { eyes: 1, w: new Path2D(), p: new Path2D() } : null;
+      if (this._isLights()) items = items.filter(it => it.over);   // «أضواء الزينة»: السلك واللمبات بينرسموا لحالهم
       for (const it of items) {
-        const a = it.a, E = it.E, u = it.u || 0, n = a.cells.length - 1, [dx, dy] = DIRS[a.dir], col = i => it.over || a.cols[i], hc = col(n);
-        const h = E.length > 1 ? pointAt(E, u + n) : E[0];
-        // المثلث والخط المحفور
-        const T = it.over ? null : this._inlay(a), lum = lumOf(hc), k = T ? ink(T.b, T.e) : lum > 0.5 ? ink('#3d4b9e', 'rgba(255,255,255,.9)', 1) : ink('#ffffff', 'rgba(20,10,40,.3)', 1);
-        const hs = 0.31; k.hd.moveTo(h[0] + dx * 0.34, h[1] + dy * 0.34); k.hd.lineTo(h[0] - dx * 0.13 - dy * hs, h[1] - dy * 0.13 + dx * hs); k.hd.lineTo(h[0] - dx * 0.13 + dy * hs, h[1] - dy * 0.13 - dx * hs); k.hd.closePath();
-        if (n && T) poly(k.st, subPath(E, u, u + n - 0.1));
-        else if (n && line) for (let i = 0; i <= n;) { // خط حبر: لونه بيتبدّل حسب الخانة يلي تحته
-          let j = i; const d = lumOf(col(i)) > 0.5; while (j < n && (lumOf(col(j + 1)) > 0.5) === d) j++;
-          const A = i ? i - 0.5 : 0, B = j < n ? j + 0.5 : n - 0.1; if (B > A) poly((d ? ink('#3d4b9e', 'rgba(255,255,255,.9)', 1) : ink('#ffffff', 'rgba(20,10,40,.3)', 1)).st, subPath(E, u + A, u + B)); i = j + 1;
-        }
+        const a = it.a, E = it.E, u = it.u || 0, n = a.cells.length - 1, [dx, dy] = DIRS[a.dir], c = this._tubeCol(a, it.over);
+        const key = c.b + '|' + (c.k || '') + '|' + (it.glow || ''); let k = I.get(key); if (!k) I.set(key, k = { b: c.b, e: c.k || TUBE_K, h: c.h || '#ffffff', glow: it.glow, st: new Path2D(), hd: new Path2D() });
+        const h = E.length > 1 ? pointAt(E, u + n) : E[0], P = (f, w) => [h[0] + dx * f - dy * w, h[1] + dy * f + dx * w];
+        const B = n ? subPath(E, u, u + n - 0.12) : [P(-0.36, 0), P(-0.14, 0)];
+        k.st.moveTo(B[0][0], B[0][1]); for (let i = 1; i < B.length; i++) k.st.lineTo(B[i][0], B[i][1]);
+        const q = [P(0.42, 0), P(-0.2, hw), P(-0.2, -hw)];
+        k.hd.moveTo(q[0][0], q[0][1]); k.hd.lineTo(q[1][0], q[1][1]); k.hd.lineTo(q[2][0], q[2][1]); k.hd.closePath();
+        if (eyes) for (const sg of [-1, 1]) { const w = P(-0.04, sg * 0.17), pu = P(0.005, sg * 0.165); EW.w.moveTo(w[0] + 0.105, w[1]); EW.w.arc(w[0], w[1], 0.105, 0, 7); EW.p.moveTo(pu[0] + 0.055, pu[1]); EW.p.arc(pu[0], pu[1], 0.055, 0, 7); }
       }
+      if (eyes) I.set('~eyes', EW);
       return I;
     }
     _isLights() { return !!(this.trail && TRAILS[this.trail % TRAILS.length].lights); }
 
-    /** يرسم القطع: جنب غامق (سماكة)، حافة ضوء من فوق، وجه، لمعة ناعمة، وبعدها المثلث */
+    /** يرسم الخانات (جنب غامق = سماكة اللوحة، وبعده الوجه) وفوقها الأسهم */
     _paint(g, lift) {
-      const ctx = this.ctx, s = this.view.s, ga = ctx.globalAlpha, { G, I, bw } = g, small = s < 8.5;
-      const pass = (f, w, oy, fill) => { ctx.save(); ctx.translate(0, oy); ctx.lineWidth = w; for (const [c, q] of G) { ctx.strokeStyle = ctx.fillStyle = f(c); ctx.stroke(q.st); if (fill) ctx.fill(q.fl); } ctx.restore(); };
-      ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
-      pass(sideOf, bw, 0.13 + (lift || 0), 1);
-      pass(rimOf, bw, -0.015, 1);
-      pass(c => c, bw - 0.03, 0.05, 1);
-      if (!small) { ctx.lineCap = 'round'; ctx.globalAlpha = ga * 0.34; pass(rimOf, bw * 0.3, -bw * 0.16); ctx.globalAlpha = ga; }
+      const ctx = this.ctx, { G, I } = g;
+      const pass = (f, oy) => { ctx.save(); ctx.translate(0, oy); for (const [c, q] of G) { ctx.fillStyle = f(c); ctx.fill(q); } ctx.restore(); };
+      pass(sideOf, 0.1 + (lift || 0)); pass(c => c, 0);
       this._ink(I);
     }
+    /** الأسهم: هالة (البرق والقنبلة المشتعلة)، ظل خفيف، إطار، لون، لمعة */
     _ink(I) {
-      const ctx = this.ctx, iw = Math.max(0.15, 1.3 / this.view.s);
+      const ctx = this.ctx, s = this.view.s, ga = ctx.globalAlpha, { cw, ow } = this._tw(), T = []; let eyes = null;
+      for (const k of I.values()) if (k.eyes) eyes = k; else T.push(k);
+      if (!T.length) return;
       ctx.lineCap = ctx.lineJoin = 'round';
-      for (const k of I.values()) {
-        ctx.strokeStyle = ctx.fillStyle = k.e;
-        if (k.soft) { ctx.save(); ctx.translate(0, 0.055); ctx.lineWidth = iw; ctx.stroke(k.st); ctx.fill(k.hd); ctx.restore(); } else { ctx.lineWidth = iw + 0.13; ctx.stroke(k.st); ctx.lineWidth = 0.2; ctx.stroke(k.hd); }
-        ctx.strokeStyle = ctx.fillStyle = k.b; ctx.lineWidth = iw; ctx.stroke(k.st); ctx.lineWidth = 0.07; ctx.fill(k.hd); ctx.stroke(k.hd);
-      }
+      const edge = () => { for (const k of T) { ctx.lineWidth = cw + 2 * ow; ctx.stroke(k.st); ctx.lineWidth = 2 * ow; ctx.stroke(k.hd); ctx.fill(k.hd); } };
+      for (const k of T) if (k.glow) { ctx.globalAlpha = ga * 0.6; ctx.strokeStyle = ctx.fillStyle = k.glow; ctx.lineWidth = cw + 2 * ow + 0.26; ctx.stroke(k.st); ctx.lineWidth = 2 * ow + 0.26; ctx.stroke(k.hd); }
+      if (s >= 8.5) { ctx.save(); ctx.translate(0, 0.07); ctx.globalAlpha = ga * 0.22; ctx.strokeStyle = ctx.fillStyle = '#0b0a24'; edge(); ctx.restore(); }
+      ctx.globalAlpha = ga;
+      for (const k of T) { ctx.strokeStyle = ctx.fillStyle = k.e; ctx.lineWidth = cw + 2 * ow; ctx.stroke(k.st); ctx.lineWidth = 2 * ow; ctx.stroke(k.hd); ctx.fill(k.hd); }
+      for (const k of T) { ctx.strokeStyle = ctx.fillStyle = k.b; ctx.lineWidth = cw; ctx.stroke(k.st); ctx.fill(k.hd); }
+      if (s >= 8.5) { ctx.globalAlpha = ga * 0.8; ctx.lineWidth = cw * 0.3; for (const k of T) { ctx.strokeStyle = k.h; ctx.stroke(k.st); } ctx.globalAlpha = ga; }
+      if (eyes) { ctx.fillStyle = '#ffffff'; ctx.fill(eyes.w); ctx.strokeStyle = TUBE_K; ctx.lineWidth = 0.035; ctx.stroke(eyes.w); ctx.fillStyle = '#14163a'; ctx.fill(eyes.p); }
     }
 
-    /** قطعة وحدة (متحركة أو بحالة خاصة). ring = لون إطار حولها */
+    /** سهم واحد مع خاناته مكعبات (متحرك أو بحالة خاصة). ring = لون إطار حول المكعبات. flat: بلاط مسطّح (معاينة المتجر) */
     _block(a, E, u, o) {
-      const ctx = this.ctx, ga = ctx.globalAlpha, g = this._geo([{ a, E, u, over: o.over }]), l = o.lift || 0;
-      ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
-      if (l) { ctx.save(); ctx.globalAlpha = ga * 0.2; ctx.translate(l * 0.5, l * 1.3 + 0.1); ctx.strokeStyle = ctx.fillStyle = '#0b0a24'; ctx.lineWidth = g.bw; ctx.stroke(g.all); ctx.fill(g.ends); ctx.restore(); }
+      const ctx = this.ctx, ga = ctx.globalAlpha, l = o.lift || 0, g = this._geo([{ a, E, u, over: o.over }], { cube: !o.flat });
+      ctx.lineJoin = 'round';
+      if (l) { ctx.save(); ctx.globalAlpha = ga * 0.2; ctx.translate(l * 0.5, l * 1.3 + 0.1); ctx.fillStyle = '#0b0a24'; ctx.fill(g.all); ctx.restore(); }
       ctx.save(); ctx.translate(0, -l);
-      if (o.ring) { const r = clamp(2.2 / this.view.s, 0.12, 0.3); ctx.strokeStyle = o.ring; ctx.lineWidth = g.bw + 2 * r; ctx.stroke(g.all); ctx.lineWidth = 2 * r; ctx.stroke(g.ends); }
+      if (o.ring) { ctx.strokeStyle = o.ring; ctx.lineWidth = 2 * clamp(2.2 / this.view.s, 0.12, 0.3); ctx.stroke(g.all); }
       this._paint(g, l * 0.35);
       if (!o.over && this._isLights()) this._lights(subPath(E, u, u + a.cells.length - 1), a.dir, 0.18, a.id);
       ctx.restore();
@@ -1318,7 +1314,7 @@
       const ctx = this.ctx, th = this.theme, ln = this.lens, L = this.L, still = [], bolts = [], special = [], lit = [];
       const T = !L.gem && this.trail ? TRAILS[this.trail % TRAILS.length] : null, live = !!(T && T.anim);
       const skin = L.gem ? (this.packSkin != null ? this.packSkin : L.skin) % SKINS.length : 0, gemLive = skin === 10;
-      const key = [L.gem ? 'g' + skin : 't' + (this.trail || 0), th.cell, th.edge, th.shadow, this.dpr].join('|'), ids = new Set(), studs = new Set();
+      const key = [L.gem ? 'g' + skin : 't' + (this.trail || 0), this.look, th.cell, th.edge, th.shadow, this.dpr].join('|'), ids = new Set(), studs = new Set();
       for (const a of this.arrows) {
         if (!a.alive || animIds.has(a.id)) continue;
         let col = null;
@@ -1360,7 +1356,7 @@
       if (L.gem) { if (gemLive) this._gemBatch(still.filter(a => this._inView(a)).map(a => ({ a, ox: 0, oy: 0, col: null }))); if (special.length) this._gemSpecial(special, pulse); return; }
       if (live) {
         const it = still.filter(a => this._inView(a)).map(a => ({ a, E: a.pts }));
-        if (T.lights) for (const o of it) this._lights(o.a.pts, o.a.dir, 0.18, o.a.id); else this._ink(this._inks(it));
+        if (T.lights) for (const o of it) this._lights(o.a.pts, o.a.dir, 0.18, o.a.id); else this._ink(this._tubes(it));
       }
       const up = lit.concat(special.map(x => x[0])).filter(a => this._inView(a));
       if (up.length) { ctx.fillStyle = this._pal().base; ctx.beginPath(); for (const a of up) for (const [x, y] of a.pts) ctx.rect(x - 0.5, y - 0.5, 1, 1); ctx.fill(); }
@@ -1426,34 +1422,40 @@
       this._vis = { x0: x - 1.1, y0: y - 1.1, x1: x1 + 1.1, y1: y1 + 1.1 };
       const inV = a => this._inView(a), X0 = clamp(Math.floor(x) - 1, 0, W - 1), X1 = clamp(Math.ceil(x1), 0, W - 1), Y0 = clamp(Math.floor(y) - 1, 0, H - 1), Y1 = clamp(Math.ceil(y1), 0, H - 1), idle = [];
       this._floor();
+      const gh = L.gem ? null : new Map();
       for (let j = Y0; j <= Y1; j++) for (let i = X0; i <= X1; i++) {
-        const c = j * W + i; if (this.orphan[c] && this.reveal[c] <= 0) idle.push(c);
+        const c = j * W + i; if (gh && L.mask[c]) { const k = L.color[c]; let q = gh.get(k); if (!q) gh.set(k, q = new Path2D()); q.rect(i, j, 1, 1); }
+        if (this.orphan[c] && this.reveal[c] <= 0) idle.push(c);
         else if (L.gem && this.occ[c] >= 0) { g.globalAlpha = 0.2; g.fillStyle = L.color[c]; g.fillRect(i, j, 1, 1); g.globalAlpha = 1; }   // الحزم اللامعة: طيف خفيف تحت كل سهم
       }
-      if (idle.length) this._studs(idle);
+      if (gh) { g.globalAlpha = GHOST; for (const [k, q] of gh) { g.fillStyle = k; g.fill(q); } g.globalAlpha = 1; }   // طيف الرسمة على الصينية: بيضل مبيّن وين كانت كل قطعة
       this._rim();
+      if (idle.length && L.gem) this._studs(idle);
       if (L.gem) { if (!o.gemLive) this._gemBatch(o.still.filter(inV).map(a => ({ a, ox: 0, oy: 0, col: null }))); }
       else {
-        const b = this._geo(o.still.filter(inV).map(a => ({ a, E: a.pts })), o.live), bl = o.bolts.filter(inV);
-        g.fillStyle = this._pal().base; g.fill(b.base);
-        if (bl.length) { g.beginPath(); for (const a of bl) for (const [p, r] of a.pts) g.rect(p - 0.5, r - 0.5, 1, 1); g.fill(); }
-        this._paint(b);
-        for (const a of bl) this._block(a, a.pts, 0, { ring: a.boom ? null : BOLT_GLOW, over: a.boom ? BURNT_C.b : null });
+        // البرق مع باقي الأسهم (بهالة ذهبية)؛ السهم المحروق مكعبات رمادية فوق أرضية غامقة
+        const bl = o.bolts.filter(inV), zap = bl.filter(a => !a.boom).map(a => ({ a, E: a.pts, glow: BOLT_GLOW })), burnt = bl.filter(a => a.boom);
+        const b = this._geo(o.still.filter(inV).map(a => ({ a, E: a.pts })), { noInk: 1, cells: idle }), z = this._geo(zap, { noInk: 1 });
+        for (const [c, q] of z.G) { const f = b.G.get(c); if (f) f.addPath(q); else b.G.set(c, q); }
+        if (!o.live) b.I = this._tubes(o.still.filter(inV).map(a => ({ a, E: a.pts })));
+        this._paint(b); if (zap.length) this._ink(this._tubes(zap));
+        if (burnt.length) { g.fillStyle = this._pal().base; g.beginPath(); for (const a of burnt) for (const [p, r] of a.pts) g.rect(p - 0.5, r - 0.5, 1, 1); g.fill(); }
+        for (const a of burnt) this._block(a, a.pts, 0, { over: BURNT_C.b });
       }
       g.restore(); this.ctx = main; this._vis = vis0; this.view = v0;
     }
 
     /** الخانات اليتيمة (بلا سهم): زر صغير بلون الرسمة، بيروح مع سهمه */
     _studs(list) {
-      const ctx = this.ctx, W = this.W, bw = 1 - clamp(1.3 / this.view.s, 0.1, 0.18), base = new Path2D(), by = new Map();
+      const ctx = this.ctx, W = this.W, flat = !this.L.gem, bw = flat ? 1 - clamp(1 / this.view.s, 0.06, 0.1) : 1 - clamp(1.3 / this.view.s, 0.1, 0.18), base = new Path2D(), by = new Map();
       for (const i of list) {
         const x = i % W, y = (i / W) | 0, k = 1 - clamp(this.reveal[i], 0, 1); if (k < 0.03) continue;
         const c = this.L.color[i], b = bw * k, o = (1 - b) / 2; let p = by.get(c); if (!p) by.set(c, p = new Path2D());
         if (k > 0.99) base.rect(x, y, 1, 1);
-        const r = b * 0.34, X = x + o, Y = y + o; p.moveTo(X + r, Y); p.arcTo(X + b, Y, X + b, Y + b, r); p.arcTo(X + b, Y + b, X, Y + b, r); p.arcTo(X, Y + b, X, Y, r); p.arcTo(X, Y, X + b, Y, r); p.closePath();
+        const r = b * (flat ? 0.22 : 0.34), X = x + o, Y = y + o; p.moveTo(X + r, Y); p.arcTo(X + b, Y, X + b, Y + b, r); p.arcTo(X + b, Y + b, X, Y + b, r); p.arcTo(X, Y + b, X, Y, r); p.arcTo(X, Y, X + b, Y, r); p.closePath();
       }
       ctx.globalAlpha = 1; if (!this.L.gem) { ctx.fillStyle = this._pal().base; ctx.fill(base); }
-      for (const [f, oy] of [[sideOf, 0.13], [rimOf, -0.015], [c => c, 0.05]]) { ctx.save(); ctx.translate(0, oy); for (const [c, p] of by) { ctx.fillStyle = f(c); ctx.fill(p); } ctx.restore(); }
+      for (const [f, oy] of flat ? [[sideOf, 0.1], [c => c, 0]] : [[sideOf, 0.13], [rimOf, -0.015], [c => c, 0.05]]) { ctx.save(); ctx.translate(0, oy); for (const [c, p] of by) { ctx.fillStyle = f(c); ctx.fill(p); } ctx.restore(); }
     }
 
     /** بعد الفوز: القطع بترجع تتجمّع بموجة من الزاوية، وبتلزق ببعض لوحة كاملة */
@@ -1851,6 +1853,7 @@
   root.ArrowSkins = SKINS.map(k => k.name);
 
   // ——— ستايلات أسهم المراحل (تُشترى بالعملات من المتجر) ———
+  const TUBE_K = '#161a3a', TUBE_W = { b: '#ffffff', h: '#ffffff' }, TUBE_INK = { b: '#1f2544', k: '#ffffff', h: '#5a6296' }, GHOST = 0.17;
   const CANDY = ['#ff4d8d', '#ffb703', '#06d6a0', '#3a86ff', '#9b5de5', '#ff7a1a', '#00b4d8', '#e63946'];
   const hsl = (h, s, l) => 'hsl(' + Math.round(h) + ',' + s + '%,' + l + '%)';
   const fix = c => ({ b: c, e: edgeOf(c), h: lightOf(c) });
@@ -1949,7 +1952,7 @@
         { id: 1, pts: [[1.5, 2.6], [1.5, 1.6], [2.5, 1.6]], dir: 0 },
         { id: 2, pts: [[2.5, 2.6], [3.5, 2.6], [3.5, 1.6], [3.5, 0.6]], dir: 3 },
       ];
-      for (const a of A) { a.cells = a.pts; a.cols = a.pts.map(() => C[a.id]); f._block(a, a.pts, 0, {}); }
+      for (const a of A) { a.cells = a.pts; a.cols = a.pts.map(() => C[a.id]); f._block(a, a.pts, 0, { flat: 1 }); }
     } else {
       f.packSkin = idx; f.L = { skin: idx };
       const C = ['#ff5d8f', '#ffb703', '#4cc9f0', '#06d6a0', '#9b5de5'];
