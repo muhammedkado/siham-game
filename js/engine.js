@@ -1247,7 +1247,7 @@
     /** مسارات الأسهم نفسها مجمّعة حسب اللون (لحالها، لأن الستايلات المتحركة بتبدّل ألوانها وبتنرسم كل فريم) */
     _tubes(items) {
       const I = new Map(), { hw } = this._tw(), eyes = this.look === 2 && this.view.s >= 15, EW = eyes ? { eyes: 1, w: new Path2D(), p: new Path2D() } : null;
-      if (this._isLights()) items = items.filter(it => it.over);   // «أضواء الزينة»: السلك واللمبات بينرسموا لحالهم
+      if (this._isLights()) items = items.filter(it => it.over || it.glow);   // «أضواء الزينة»: السلك واللمبات بينرسموا لحالهم (البرق بيضل سهم بهالته)
       for (const it of items) {
         const a = it.a, E = it.E, u = it.u || 0, n = a.cells.length - 1, [dx, dy] = DIRS[a.dir], c = this._tubeCol(a, it.over);
         const key = c.b + '|' + (c.k || '') + '|' + (it.glow || ''); let k = I.get(key); if (!k) I.set(key, k = { b: c.b, e: c.k || TUBE_K, h: c.h || '#ffffff', glow: it.glow, st: new Path2D(), hd: new Path2D() });
