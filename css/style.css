@@ -1116,4 +1116,4 @@ body.tab-swap .screen.active{animation:none}
 /* زر القصة زاد على السطر العلوي: عدّاد اللوحات بينخفى على الجوال (نفس قاعدة زر التحديث) */
 @media (max-width:539px){.home-top:has(>#h-story:not(.hidden)) .hide-sm{display:none}}
 @media (max-width:370px){.home-top:has(>#h-story:not(.hidden)){gap:6px}.home-top:has(>#h-story:not(.hidden)) .icon-btn{width:36px}}
-@media (max-width:339px){.home-top:has(>#h-update:not(.hidden)) .stat-pill:not(.coin-pill):not(.gp-pill),.home-top:has(>#h-play:not(.hidden)) .stat-pill:not(.coin-pill):not(.gp-pill){display:none}}
+@media (max-width:370px){.home-top:has(>#h-update:not(.hidden)) .stat-pill:not(.coin-pill):not(.gp-pill),.home-top:has(>#h-play:not(.hidden)) .stat-pill:not(.coin-pill):not(.gp-pill){display:none}}
