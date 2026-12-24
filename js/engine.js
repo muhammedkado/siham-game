@@ -790,7 +790,7 @@
       // إذا الصورة الناعمة ظاهرة بالكامل، ما نرسم البكسلات تحتها (أسرع بكثير)
       const skipPixels = fade < 0.02;
       if (!skipPixels) {
-      if (this.won) { ctx.globalAlpha = fade; this._floor(); this._assemble(X0, X1, Y0, Y1, fade); ctx.globalAlpha = fade; this._rim(); ctx.globalAlpha = 1; }
+      if (this.won) { ctx.globalAlpha = fade; const k = fade * clamp((this.asm - 0.6) / 0.4, 0, 1); ctx.globalAlpha = k; this._shade(this.maskPath); this._assemble(X0, X1, Y0, Y1, fade); ctx.globalAlpha = k; this._rim(this.edgePath); ctx.globalAlpha = 1; }
       } // end skipPixels
       if (this.hdA > 0) {
         const e = easeOut(this.hdA), k = 0.94 + 0.06 * e;
@@ -808,7 +808,7 @@
       // الرقعة الثابتة (صورة جاهزة) + يلي عم يتغيّر فوقها
       if (!this.won) this._board(animIds, pulse, vis);
       // وقت الضربة الخارقة باقي الرقعة بيعتم شوي، والسهم وأهدافه بيضلوا مضويين
-      if (this.dim > 0) { ctx.globalAlpha = 0.5 * this.dim; ctx.fillStyle = '#0b0a24'; ctx.fill(this.maskPath); ctx.globalAlpha = 1; }
+      if (this.dim > 0) { this._tint('#0b0a24', 0.5 * this.dim); }
       // الأسهم المتحركة
       for (const an of this.anims) {
         if (an.sup) continue;   // السهم الخارق فوق الكل: تحت
@@ -871,7 +871,7 @@
         } else ctx.fillRect(-pt.s / 2, -pt.s * 0.3, pt.s, pt.s * 0.6);
         ctx.restore();
       }
-      if (this.white > 0) { ctx.globalAlpha = this.white; ctx.fillStyle = '#fff'; ctx.fill(this.maskPath); ctx.globalAlpha = 1; }
+      if (this.white > 0) { this._tint('#fff', this.white); }
       for (const an of this.anims) if (an.sup && !an.burst) this._drawCount(an, v);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
@@ -1212,7 +1212,7 @@
     // ——— «فكّ اللوحة» (v3.22): اللوحة ظاهرة كاملة من أول ثانية، وفوقها الأسهم ———
     // اللوحة مسطّحة وناعمة (خانة جنب خانة بلا فراغات)، والسهم فوقها أنبوب بلونه هو مع إطار غامق وراس كبير:
     // هيك بيبيّن متل ما هو على أي لون تحته (16% من خانات الرسومات شبه بيضا و20% شبه سودا). لما يطلع السهم
-    // خاناته بتنطّ مكعبات وبتمشي معه، ومكانها بيضل طيف خفيف من اللون.
+    // خاناته بتنطّ مكعبات وبتمشي معه، ومكانها بيفضى تماماً (بلا طيف ولا أرضية).
     _pal() { const c = this.theme.cell; if (!this._pl || this._pl.k !== c) this._pl = darkOf(c) ? { k: c, tray: '#1d2243', base: '#070a1c' } : { k: c, tray: '#e3e8f4', base: '#2b2e4d' }; return this._pl; }
 
     _crk() { if (!this.L || !this.L.color) return new Map(); if (!this._cr || this._cr.L !== this.L) { const m = new Map(); for (const c of this.L.color) if (c && !m.has(c)) m.set(c, m.size); this._cr = { L: this.L, m }; } return this._cr.m; }
@@ -1298,14 +1298,22 @@
       ctx.restore();
     }
 
-    /** ظل الرقعة وأرضيتها: صينية فاضية (بلاط خفيف). اللوحة نفسها هي الأسهم، وكل سهم بيطلع بياخد قطعته معه */
-    _floor() {
-      const ctx = this.ctx;
-      ctx.save(); ctx.translate(0.14, 0.22); ctx.fillStyle = this.theme.shadow || 'rgba(20,25,60,0.10)'; ctx.fill(this.maskPath); ctx.restore();
-      ctx.fillStyle = this._coverPat(this.view.s) || this._pal().tray; ctx.fill(this.maskPath);
+    /** ظل / أرضية / حدود للشكل المعطى. وقت اللعب الشكل = الخانات يلي لسا عليها سهم بس: وين ما طلع سهم ما بيضل شي */
+    _shade(path) { const ctx = this.ctx; ctx.save(); ctx.translate(0.14, 0.22); ctx.fillStyle = this.theme.shadow || 'rgba(20,25,60,0.10)'; ctx.fill(path); ctx.restore(); }
+    _floor(path) { this._shade(path); const ctx = this.ctx; ctx.fillStyle = this._coverPat(this.view.s) || this._pal().tray; ctx.fill(path); }
+    _rim(path) {
+      const ctx = this.ctx; ctx.strokeStyle = this.theme.edge || this.theme.cell; ctx.lineWidth = Math.max(0.06, 1.2 / this.view.s); ctx.lineCap = 'round'; ctx.stroke(path);
     }
-    _rim() {
-      const ctx = this.ctx; ctx.strokeStyle = this.theme.edge || this.theme.cell; ctx.lineWidth = Math.max(0.06, 1.2 / this.view.s); ctx.lineCap = 'round'; ctx.stroke(this.edgePath);
+    /** لون فوق المرسوم بس (الخلفية ما بتتأثر) */
+    _tint(col, a) { const ctx = this.ctx; ctx.save(); ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fillRect(-2, -2, this.W + 4, this.H + 4); ctx.restore(); }
+
+    /** الخانات يلي لسا موجودة بالرسم (o = قائمة _board): بتنحسب مرة بالفريم وبس إذا في شي لازم ينرسم */
+    _live(o) {
+      if (o.map) return o.map;
+      const m = o.map = new Uint8Array(this.W * this.H);
+      for (const l of [o.still, o.bolts]) for (const a of l) for (const c of a.cells) m[c] = 1;
+      for (let i = 0; i < m.length; i++) if (this.orphan[i] && this.reveal[i] <= 0) m[i] = 1;
+      return m;
     }
 
     /** الرقعة وقت اللعب. كل شي ثابت (الصينية والقطع الواقفة) بينرسم مرة وحدة على صورة جانبية وبتنلصق كل فريم،
@@ -1398,8 +1406,8 @@
       const arr = k => this.arrows[k < 0 ? -k - 1 : k].cells;
       for (const k of ids) if (!q.ids.has(k)) add(arr(k), 0.45);
       for (const k of q.ids) if (!ids.has(k)) add(arr(k), 0.45);
-      for (const k of studs) if (!q.studs.has(k)) add([k], 0.2);
-      for (const k of q.studs) if (!studs.has(k)) add([k], 0.2);
+      for (const k of studs) if (!q.studs.has(k)) add([k], 0.45);
+      for (const k of q.studs) if (!studs.has(k)) add([k], 0.45);
       q.ids = ids; q.studs = studs;
       if (!dirty.length) return;
       // المستطيلات المتداخلة بتندمج
@@ -1421,15 +1429,23 @@
       this.ctx = g; this.view = Object.assign({}, v0, { s: q.s });   // سماكات الرسم حسب تكبير الصورة نفسها
       this._vis = { x0: x - 1.1, y0: y - 1.1, x1: x1 + 1.1, y1: y1 + 1.1 };
       const inV = a => this._inView(a), X0 = clamp(Math.floor(x) - 1, 0, W - 1), X1 = clamp(Math.ceil(x1), 0, W - 1), Y0 = clamp(Math.floor(y) - 1, 0, H - 1), Y1 = clamp(Math.ceil(y1), 0, H - 1), idle = [];
-      this._floor();
-      const gh = L.gem ? null : new Map();
-      for (let j = Y0; j <= Y1; j++) for (let i = X0; i <= X1; i++) {
-        const c = j * W + i; if (gh && L.mask[c]) { const k = L.color[c]; let q = gh.get(k); if (!q) gh.set(k, q = new Path2D()); q.rect(i, j, 1, 1); }
-        if (this.orphan[c] && this.reveal[c] <= 0) idle.push(c);
-        else if (L.gem && this.occ[c] >= 0) { g.globalAlpha = 0.2; g.fillStyle = L.color[c]; g.fillRect(i, j, 1, 1); g.globalAlpha = 1; }   // الحزم اللامعة: طيف خفيف تحت كل سهم
+      const live = this._live(o), body = new Path2D(), edge = new Path2D(), on = (i, j) => i >= 0 && j >= 0 && i < W && j < H && live[j * W + i];
+      for (let j = Y0; j <= Y1; j++) for (let i = X0, run = -1; i <= X1; i++) {
+        if (!on(i, j)) continue;
+        if (run < 0) run = i;
+        if (i === X1 || !on(i + 1, j)) { body.rect(run - 0.01, j - 0.01, i - run + 1.02, 1.02); run = -1; }
+        if (!on(i, j - 1)) { edge.moveTo(i, j); edge.lineTo(i + 1, j); }
+        if (!on(i, j + 1)) { edge.moveTo(i, j + 1); edge.lineTo(i + 1, j + 1); }
+        if (!on(i - 1, j)) { edge.moveTo(i, j); edge.lineTo(i, j + 1); }
+        if (!on(i + 1, j)) { edge.moveTo(i + 1, j); edge.lineTo(i + 1, j + 1); }
       }
-      if (gh) { g.globalAlpha = GHOST; for (const [k, q] of gh) { g.fillStyle = k; g.fill(q); } g.globalAlpha = 1; }   // طيف الرسمة على الصينية: بيضل مبيّن وين كانت كل قطعة
-      this._rim();
+      this._floor(body);
+      for (let j = Y0; j <= Y1; j++) for (let i = X0; i <= X1; i++) {
+        const c = j * W + i; if (!live[c]) continue;
+        if (this.orphan[c]) idle.push(c);
+        else if (L.gem) { g.globalAlpha = 0.2; g.fillStyle = L.color[c]; g.fillRect(i, j, 1, 1); g.globalAlpha = 1; }   // الحزم اللامعة: طيف خفيف تحت كل سهم
+      }
+      this._rim(edge);
       if (idle.length && L.gem) this._studs(idle);
       if (L.gem) { if (!o.gemLive) this._gemBatch(o.still.filter(inV).map(a => ({ a, ox: 0, oy: 0, col: null }))); }
       else {
@@ -1853,7 +1869,7 @@
   root.ArrowSkins = SKINS.map(k => k.name);
 
   // ——— ستايلات أسهم المراحل (تُشترى بالعملات من المتجر) ———
-  const TUBE_K = '#161a3a', TUBE_W = { b: '#ffffff', h: '#ffffff' }, TUBE_INK = { b: '#1f2544', k: '#ffffff', h: '#5a6296' }, GHOST = 0.17;
+  const TUBE_K = '#161a3a', TUBE_W = { b: '#ffffff', h: '#ffffff' }, TUBE_INK = { b: '#1f2544', k: '#ffffff', h: '#5a6296' };
   const CANDY = ['#ff4d8d', '#ffb703', '#06d6a0', '#3a86ff', '#9b5de5', '#ff7a1a', '#00b4d8', '#e63946'];
   const hsl = (h, s, l) => 'hsl(' + Math.round(h) + ',' + s + '%,' + l + '%)';
   const fix = c => ({ b: c, e: edgeOf(c), h: lightOf(c) });
