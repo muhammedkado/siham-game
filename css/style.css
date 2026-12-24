@@ -1096,8 +1096,12 @@ body.tab-swap .screen.active{animation:none}
 @keyframes stSpin{to{transform:rotate(360deg)}}
 @keyframes stPop{from{transform:scale(.5) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
 /* دفتر الدكّان */
-.st-q{font-size:16px;font-weight:800;color:#3d2814;margin:8px 0 12px;line-height:1.5;text-wrap:balance}
-.st-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px}
+.modal-card.story p.st-q{font-size:16px;font-weight:800;color:#3d2814;margin:12px 0;line-height:1.5;text-wrap:balance}
+.st-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.st-grid.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.st-tabs{display:flex;gap:6px;background:rgba(90,59,34,.12);border-radius:14px;padding:4px;margin:10px 0 2px}
+.st-tabs button{flex:1;border-radius:11px;padding:10px 4px;font-size:14px;font-weight:800;color:#6b4a26}
+.st-tabs button.on{background:#5a3b22;color:#ffeec4}
 .st-cl{aspect-ratio:1;border-radius:16px;background:rgba(255,255,255,.55);border:2px solid rgba(170,120,50,.28);display:grid;place-items:center;position:relative;padding:0}
 .modal-card.story .st-cl canvas{width:84%;height:84%;margin:0}
 .st-cl.lock{background:rgba(120,85,40,.12);border-style:dashed;color:rgba(120,85,40,.55);font-size:22px;font-weight:800}

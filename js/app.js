@@ -29,8 +29,8 @@
   if (!S.seen) S.seen = {};
   // القصة (نسخة تجريبية بس، بينشال قبل Google Play): ?story=reset بيرجّع القصة من أولها، ?story=letter بيعتبر الرسالة انقطعت مبارح
   try { const q = /[?&]story=(reset|letter)/.exec(location.search);
-    if (q && q[1] === 'reset') { for (const k in S.seen) if (/^st(_|Gap$|Letter$)/.test(k)) delete S.seen[k]; localStorage.setItem(KEY, JSON.stringify(S)); }
-    if (q && q[1] === 'letter' && S.seen.stLetter) { S.seen.stLetter = '2000-01-01'; localStorage.setItem(KEY, JSON.stringify(S)); } } catch (e) { /* ignore */ }
+    if (q && q[1] === 'reset') { for (const k in S.seen) if (/^st(_|Gap$|Letter$|Night$)/.test(k)) delete S.seen[k]; localStorage.setItem(KEY, JSON.stringify(S)); }
+    if (q && q[1] === 'letter') { for (const k of ['stLetter', 'stNight']) if (S.seen[k]) S.seen[k] = '2000-01-01'; localStorage.setItem(KEY, JSON.stringify(S)); } } catch (e) { /* ignore */ }
   // design-fixes: اللاعب الجديد يبدأ واللمس الذكي مفعّل؛ الإطفاء لمرة واحدة يبقى للحفظ القديم فقط
   if (!S.seen.safeOff) { S.seen.safeOff = 1; if (hadSave) S.set = Object.assign({}, S.set, { safe: false }); }
   S.set = Object.assign({}, DEFAULT.set, S.set);
@@ -547,22 +547,26 @@
   function closeModal() { $('modal').classList.add('hidden'); modalOpen = null; hold('modal', false); if (current === 'home') { setTimeout(maybeStory, 300); setTimeout(maybeMedals, 450); setTimeout(maybeUpdate, 1300); } }
 
   // ——— القصة «قفل الأسهم» (النبضات والنصوص والرسومات بـ story.js) ———
-  // الحالة بـ S.seen: st_<id> انشافت، stGap فوزات من آخر نبضة، stLetter تاريخ قطع الرسالة (الباقي من اليوم يلي بعده)
+  // الحالة بـ S.seen: st_<id> انشافت، stGap فوزات من آخر نبضة، stLetter / stNight تاريخ آخر دليل بالفصل (تتمته من اليوم يلي بعده)
   const ST = window.Story || null;
   const stT = k => ST.T(S.set.lang, k);
   const stSeen = id => !!S.seen['st_' + id];
-  const stLetterDue = () => !!ST && stSeen('door') && !stSeen('rest') && !!S.seen.stLetter && today() > S.seen.stLetter;
+  /** تتمة الفصل وصلت (اليوم يلي بعد آخر دليل فيه) وما انقرت */
+  const stDue = ch => { const c = ST && ST.CH[ch]; return !!c && stSeen(c.last) && !stSeen(c.rest) && !!S.seen[c.date] && today() > S.seen[c.date]; };
+  /** الفصل مفتوح؟ (الأول دايماً، وغيره بعد ما تنقرا تتمة يلي قبله) */
+  const stOpen = ch => ch === 1 || stSeen(ST.CH[ch - 1].rest);
+  const stDueBeat = () => (ST && ST.BEATS.find(b => b.next && stDue(b.ch))) || null;
   /** بطاقة نبضة: صورة + سطر + سطر صغير + زر واحد. replay: من الدفتر (ما بتتسجل من جديد) */
   function storyCard(b, done, replay) {
     const tx = stT(b.id), who = b.who ? stT('who')[b.who] : '';
-    modal(`<span class="st-ch">${esc(stT('chapter'))}</span><div class="st-art"><canvas id="st-pic"></canvas></div>
+    modal(`<span class="st-ch">${esc(stT('chapter')[b.ch])}</span><div class="st-art"><canvas id="st-pic"></canvas></div>
       ${who ? `<span class="st-who">${esc(who)}</span>` : ''}<p class="st-line">${esc(tx[0])}</p><p class="st-sub">${esc(tx[1])}</p>
       <div class="m-actions"><button class="btn primary" data-a="ok">${esc(stT(b.pre && !replay ? 'start' : 'go'))}</button></div>`,
     { ok: () => { closeModal(); if (done) done(); } }, { locked: true, cls: 'story' });
     ST.draw($('st-pic'), b.art);
     if (replay) return;
-    S.seen['st_' + b.id] = 1; S.seen.stGap = b.pre ? 9 : 0;      // بعد الافتتاح: أول دليل بيطلع بأول فوز
-    if (b.id === 'door') S.seen.stLetter = today();
+    S.seen['st_' + b.id] = 1; S.seen.stGap = b.pre || b.next ? 9 : 0;      // بعد الافتتاح (أو تتمة فصل): الدليل التالي بأول فوز
+    if (ST.CH[b.ch].last === b.id) S.seen[ST.CH[b.ch].date] = today();
     save(); stBtn();
     if (Sound.reward) Sound.reward();
   }
@@ -570,7 +574,7 @@
       اللاعب القديم (معدّي المرحلة من قبل) بياخد دليل كل فوزين لحد ما يلحق */
   function storyWin(done) {
     const b = ST && G.mode === 'journey' && stSeen('open') ? ST.BEATS.find(x => x.lv && !stSeen(x.id)) : null;
-    if (!b || G.n < b.lv) return done();
+    if (!b || G.n < b.lv || !stOpen(b.ch)) return done();
     if (G.n !== b.lv) { S.seen.stGap = (S.seen.stGap || 0) + 1; if (S.seen.stGap < 2) { save(); return done(); } }
     storyCard(b, done);
   }
@@ -578,32 +582,36 @@
   function stBtn() {
     const el = $('h-story'); if (!el) return;
     if (!ST) { el.classList.add('hidden'); return; }
-    el.classList.toggle('new', !stSeen('open') || stLetterDue());
+    el.classList.toggle('new', !stSeen('open') || !!stDueBeat());
     const art = stSeen('nashab') ? 'nashab' : 'key', cv = el.querySelector('canvas');
     if (cv.dataset.art !== art && cv.clientWidth) { cv.dataset.art = art; ST.draw(cv, art); }
   }
-  /** دفتر الدكّان: الأدلة يلي انلقت (كبسة بتعيد بطاقتها)، والسؤال المفتوح، ووين الدليل التالي */
-  function storyJournal() {
+  /** دفتر الدكّان: أدلة فصل واحد (كبسة بتعيد بطاقتها)، والسؤال المفتوح، ووين الدليل التالي. الفصول المفتوحة بتبويبات */
+  function storyJournal(ch) {
     if (!ST) return;
-    if (!stSeen('open')) { storyCard(ST.BEATS[0], storyJournal); return; }
-    const due = stLetterDue(), acts = { close: closeModal };
-    const tiles = ST.BEATS.map((b, i) => {
-      if (stSeen(b.id)) { acts['b' + i] = () => storyCard(b, storyJournal, true); return `<button class="st-cl" data-a="b${i}" aria-label="${esc(stT(b.id)[0])}"><canvas data-art="${b.art}"></canvas></button>`; }
-      if (b.next && due) { acts['b' + i] = () => storyCard(b, storyJournal); return `<button class="st-cl new" data-a="b${i}" aria-label="${esc(stT('stHere'))}">✉️</button>`; }
+    if (!stSeen('open')) { storyCard(ST.BEATS[0], () => storyJournal()); return; }
+    const chs = Object.keys(ST.CH).map(Number).filter(stOpen);
+    if (!ch) ch = chs[chs.length - 1];
+    const due = stDue(ch), acts = { close: closeModal }, back = () => storyJournal(ch), list = ST.BEATS.filter(b => b.ch === ch);
+    const tiles = list.map((b, i) => {
+      if (stSeen(b.id)) { acts['b' + i] = () => storyCard(b, back, true); return `<button class="st-cl" data-a="b${i}" aria-label="${esc(stT(b.id)[0])}"><canvas data-art="${b.art}"></canvas></button>`; }
+      if (b.next && due) { acts['b' + i] = () => storyCard(b, back); return `<button class="st-cl new" data-a="b${i}" aria-label="${esc(stT('stHere')[ch])}">${ST.CH[ch].icon}</button>`; }
       return `<span class="st-cl lock" aria-label="${esc(stT('locked'))}">${t('qMark')}</span>`;
     }).join('');
-    const nx = ST.BEATS.find(x => x.lv && !stSeen(x.id));
-    const status = nx ? (S.level <= nx.lv ? stT('stNext').replace('{n}', nx.lv) : stT('stSoon')) : stSeen('rest') ? stT('stDone') : due ? stT('stHere') : stT('stWait');
-    modal(`<span class="st-ch">${esc(stT('journal'))} · ${esc(stT('chapter'))}</span><p class="st-q">${esc(stT('question'))}</p>
-      <div class="st-grid">${tiles}</div><div class="st-status">${esc(status)}</div>
+    const tabs = chs.length > 1 ? `<div class="st-tabs">${chs.map(c => { acts['c' + c] = () => storyJournal(c); return `<button data-a="c${c}" class="${c === ch ? 'on' : ''}" aria-pressed="${c === ch}">${c} · ${esc(stT('tab')[c])}</button>`; }).join('')}</div>` : '';
+    const nx = list.find(x => x.lv && !stSeen(x.id)), last = !ST.CH[ch + 1];
+    const status = nx ? (S.level <= nx.lv ? stT('stNext').replace('{n}', nx.lv) : stT('stSoon')) : stSeen(ST.CH[ch].rest) ? stT(last ? 'stDone' : 'stChDone') : stT(due ? 'stHere' : 'stWait')[ch];
+    modal(`<span class="st-ch">${esc(stT('journal'))}${tabs ? '' : ' · ' + esc(stT('chapter')[ch])}</span>${tabs}<p class="st-q">${esc(stT('question'))}</p>
+      <div class="st-grid${list.length > 8 ? ' five' : ''}">${tiles}</div><div class="st-status">${esc(status)}</div>
       <div class="m-actions"><button class="btn primary" data-a="close">${t('close')}</button></div>`, acts, { cls: 'story' });
     $('modal-card').querySelectorAll('canvas[data-art]').forEach(c => ST.draw(c, c.dataset.art));
   }
-  /** بقية الرسالة: بتطلع لحالها بالرئيسية من اليوم يلي بعد قطعها */
+  /** تتمة الفصل (بقية الرسالة / الأثر): بتطلع لحالها بالرئيسية من اليوم يلي بعد آخر دليل */
   function maybeStory() {
-    if (current !== 'home' || modalOpen || !stLetterDue()) return;
+    const b = stDueBeat();
+    if (current !== 'home' || modalOpen || !b) return;
     if (nyOpen()) { setTimeout(maybeStory, 1500); return; }
-    storyCard(ST.BEATS.find(b => b.next));
+    storyCard(b);
   }
 
   // ——— ساعة الجولة ———
@@ -977,7 +985,7 @@
       const ic = k === 'bolt'
         ? '<div class="ne-ic bolt"><svg viewBox="0 0 24 24"><path d="M13.5 1.5L4 13.5h6.5L9.5 22.5 20 9.5h-6.8z" fill="#fff" stroke="#b97500" stroke-width="1.2" stroke-linejoin="round"/></svg></div>'
         : '<div class="ne-ic bomb"><span dir="ltr">9</span></div>';
-      const nsh = k === 'bolt' && ST && stSeen('nashab') ? `<div class="ne-story"><canvas id="ne-st"></canvas><span>${esc(stT('bolt'))}</span></div>` : '';
+      const nsh = ST && stSeen('nashab') ? `<div class="ne-story"><canvas id="ne-st"></canvas><span>${esc(stT(k))}</span></div>` : '';
       modal(`<span class="ne-tag">${t('newEl')}</span>${ic}<h3>${t(k + 'Name')}</h3>${nsh}<p>${t(k + 'Desc')}</p>
         <div class="m-actions"><button class="btn primary" data-a="ok">${t('letsGo')}</button></div>`,
       { ok: () => { S.seen[k] = 1; save(); closeModal(); next(); } }, { locked: true, cls: ' newel' });
