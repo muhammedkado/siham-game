@@ -76,12 +76,11 @@
   const playOn = () => PLAY_WEB && !playHidden;
   const playUrl = src => PLAY_URL + '&utm_source=siham-web&utm_campaign=' + src;
   // ——— الإعلانات (داخل تطبيق أندرويد فقط) ———
-  // بانر في شاشات القوائم فقط، إعلان بين المراحل بحد أقصى مرة كل 3 مراحل ودقيقتين،
+  // بدون بانر (سبّب ضغطات بالغلط تحت شريط التنقل). إعلان بين المراحل بحد أقصى مرة كل 3 مراحل ودقيقتين،
   // وإعلانات بمكافأة يختارها اللاعب بنفسه (تلميحات، عدسات، قلب إضافي، هدية الفوز)
   const ADS = (() => { try { return !!(NATIVE && NATIVE.adsOn && NATIVE.adsOn()); } catch (e) { return false; } })();
   const Ads = {
     cbs: {},
-    banner(on) { if (ADS) try { NATIVE.setBanner(!!on); } catch (e) { /* ignore */ } },
     ready() { if (!ADS) return false; try { return !!NATIVE.rewardedReady(); } catch (e) { return false; } },
     reward(tag, cb) {
       // إعلان واحد بوقت واحد: لمسة ثانية قبل ما يرد التطبيق كانت تضيّع مكافأة الأولى (الـ90 ثانية صمام أمان إذا ما وصل رد)
@@ -109,18 +108,30 @@
         if (ok) Ads.reward(tag, cb); else toast(t('adFail'));
       }, 400);
     },
-    /** يُستدعى عند مغادرة شاشة الفوز أو الخسارة (كل جولة تُحسب) */
-    afterWin() {
-      if (!ADS || G.mode === 'gift') return;
+    /** مغادرة شاشة الفوز أو الخسارة (كل جولة تُحسب): go = فتح الصفحة الجاية.
+     *  الإعلان، إذا إجا وقته، بيطلع قبلها مش بعدها: سياسة AdMob بتمنع إعلان بيظهر فوق صفحة انفتحت وإيد اللاعب عليها */
+    between(go) {
+      if (Ads.next) return;   // لمسة تانية والإعلان عم يفتح
+      if (!ADS || G.mode === 'gift') { go(); return; }
       S.ad.wins = (S.ad.wins || 0) + 1; save();
-      if (S.level < 5 || S.ad.wins < 3 || Date.now() - (S.ad.last || 0) < 120000) return;
-      try { if (NATIVE.interReady()) { NATIVE.interstitial(); S.ad.wins = 0; S.ad.last = Date.now(); save(); } } catch (e) { /* ignore */ }
+      let ok = S.level >= 5 && S.ad.wins >= 3 && Date.now() - (S.ad.last || 0) >= 120000;
+      try { ok = ok && !!NATIVE.interReady(); } catch (e) { ok = false; }
+      if (!ok) { go(); return; }
+      S.ad.wins = 0; S.ad.last = Date.now(); save();
+      Ads.next = () => { clearTimeout(Ads.nextT); Ads.next = null; go(); };
+      Ads.nextT = setTimeout(() => Ads.next && Ads.next(), 4000);   // صمام أمان: ما فتح الإعلان ولا وصل جواب
+      try { NATIVE.interstitial(); } catch (e) { Ads.next(); }
     },
   };
   window.__adEvent = function (type, tag) {
+    if (tag === 'inter') {
+      if (type === 'shown') clearTimeout(Ads.nextT);                 // الإعلان مفتوح: منستنى لحد ما يتسكّر
+      else { if (type === 'closed') { S.ad.last = Date.now(); save(); } if (Ads.next) Ads.next(); }
+      return;
+    }
     const cb = Ads.cbs[tag];
     delete Ads.cbs[tag];
-    if (tag !== 'inter') Ads.busy = 0;
+    Ads.busy = 0;
     if (type === 'reward') { S.ad.last = Date.now(); save(); if (cb) cb(); }
     else if (type === 'failed') toast(t('adFail'));
   };
@@ -244,7 +255,6 @@
     if (id === 'ranks') renderRanks();
     if (id === 'medals') renderMedals();
     coinUI();
-    Ads.banner(id !== 'game');
     hold('menu', id !== 'game'); timerUI();
     if (id === 'game') requestAnimationFrame(() => engine.resize());
     else { Music.stop(); idleStop(); }
@@ -1471,10 +1481,10 @@
       nfNo: () => { nfDone = true; NF.d.ans = 'n'; nfSave(); nfStat('no'); const c = $('nf-card'); if (c) c.remove(); },
       share: shareWin,
       more: () => { const c = $('modal-card'), b = c.querySelector('.m-more-btn'), open = c.classList.toggle('more'); b.setAttribute('aria-expanded', open); b.firstChild.textContent = t('details') + ' '; b.lastChild.textContent = open ? '▴' : '▾'; },
-      next: () => { G.mode === 'pack' ? startPack(G.pk + 1) : startLevel(G.n + 1); Ads.afterWin(); },
-      zen: () => { startZen(); Ads.afterWin(); },
-      home: () => { closeModal(); show('home'); setTimeout(() => Ads.afterWin(), 500); },   // الإعلان بعد ما ترتسم الرئيسية، مش بنفس اللحظة
-      pack: () => { closeModal(); show('pack'); Ads.afterWin(); },
+      next: () => Ads.between(() => { G.mode === 'pack' ? startPack(G.pk + 1) : startLevel(G.n + 1); }),
+      zen: () => Ads.between(() => startZen()),
+      home: () => Ads.between(() => { closeModal(); show('home'); }),
+      pack: () => Ads.between(() => { closeModal(); show('pack'); }),
       bonus: () => Ads.reward('bonus', () => {
         bonusDone = true;
         if (coinsWon) { S.coins += coinsWon; coinTotal = coinsWon * 2; Sound.coins(); countUp($('m-coin-n'), coinTotal, 600); }
@@ -1530,8 +1540,8 @@
           if (S.coins < hp) { Sound.bump(); toast(t('notEnough').replace('{n}', hp - S.coins)); return; }
           S.coins -= hp; G.coinHearts = (G.coinHearts || 0) + 1; save(); coinUI(); Sound.coin(1); resume();
         },
-        retry: () => { restart(); Ads.afterWin(); },
-        home: () => { runClear(); closeModal(); show(exitTo()); Ads.afterWin(); },
+        retry: () => Ads.between(() => restart()),
+        home: () => Ads.between(() => { runClear(); closeModal(); show(exitTo()); }),
       }, { locked: true });
     Ads.preload();
   }
@@ -2754,7 +2764,8 @@
   // للاختبار
   window.__siham = { nf: { plan: () => nfPlan(), sync: nfSync, d: () => NF.d, route: nfRoute, card: () => nfCardDue(), slot: k => nfSlot(k, nfCfg()), run: () => nfRun() }, engine, G, S: () => S, runLoad, runClear, resumeRun, startLevel, startDaily, startZen, idleNudge, startPack, startGift, decodeGift, openChest, maybeLogin, show, accountModal, mergeSave, Upd, maybeUpdate, updModal, setLang: c => { S.set.lang = c; applyI18n(); show(current); }, langPick };
 
-  $('set-version').textContent = 'Siham ' + VERSION;   // رقم النسخة من index.html (المكان الوحيد)
+  const testAds = (() => { try { return !!NATIVE.testAds(); } catch (e) { return false; } })();   // نسخة المختبرين: إعلانات Google التجريبية
+  $('set-version').textContent = 'Siham ' + VERSION + (testAds ? ' · test ads' : '');   // رقم النسخة من index.html (المكان الوحيد)
   // 3.19.1: عدّاد سلاسة مخفي — 5 كبسات على رقم النسخة. بيقيس فريمات اللعب الحقيقية على جوال اللاعب (كبسة على العدّاد = تصفير)
   const Perf = { on: false, el: null, iv: [], probe: [], pl: 0, t: 0, taps: 0, tapT: 0 };
   { const f0 = engine._frame.bind(engine);
